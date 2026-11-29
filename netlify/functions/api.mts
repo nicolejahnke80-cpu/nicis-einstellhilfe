@@ -194,6 +194,15 @@ export default async (req: Request, context: Context) => {
         const buf = await req.arrayBuffer();
         if (buf.byteLength > 4_400_000) return json({ fehler: "Foto zu groß" }, 413);
         await db().set(imgKey(d.id, n, art), buf);
+        // zusätzliches Foto für einen fertigen Entwurf: Anzahl erhöhen
+        if (url.searchParams.get("dazu") && art === "voll" && n >= (Number(d.bilder) || 0)) {
+          if (n > (Number(d.bilder) || 0)) return json({ fehler: "Bitte Fotos der Reihe nach hinzufügen" }, 400);
+          d.bilder = n + 1;
+          d.geprueft = null;
+          d.bildV = Date.now();
+          await saveDraft(d);
+          return json({ ok: true, bilder: d.bilder, bildV: d.bildV });
+        }
         // Foto nachträglich geändert (z. B. zugeschnitten): bei eBay neu hochladen, Vorschau neu laden
         if (url.searchParams.get("ersetzt") && art === "voll") {
           if (Array.isArray(d.ebayBilder) && d.ebayBilder[n]) d.ebayBilder[n] = null;

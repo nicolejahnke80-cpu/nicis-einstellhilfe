@@ -52,3 +52,4 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - Beim Analysieren werden erst alle Fotos gelesen; nicht lesbare werden übersprungen (Hinweis mit Dateinamen), statt den ganzen Artikel halb hochgeladen hängen zu lassen. Fotoanzahl wird per PUT {bilder} verkleinert (nur verkleinern erlaubt).
 - HEIC-Fotos (iPhone) werden bei Bedarf mit heic2any (cdnjs) in JPG umgewandelt, auch für die Vorschau.
 - Bei Fehler wird der halbe Entwurf gelöscht; der Artikel bleibt unter „Neue Artikel“ für einen neuen Versuch.
+- Entwurf-Details: „＋ Fotos hinzufügen“ – neue Fotos werden hochgeladen (PUT bild/:n/voll?dazu=1 erhöht die Anzahl) und direkt hinter das Titelbild sortiert.

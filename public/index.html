@@ -737,6 +737,30 @@ async function entwurfsFotoZuschneiden(d, i) {
     await ladeDrafts(); oeffneNeu(d.id);
   } catch (e) { toast(e.message); }
 }
+// Fotos zu einem Entwurf hinzufügen – landen direkt hinter dem Titelbild
+async function entwurfsFotosDazu(d, files) {
+  files = nurBilder(files).slice(0, Math.max(0, 24 - d.bilder));
+  if (!files.length) return toast("Höchstens 24 Fotos pro Artikel.");
+  const start = d.bilder, kaputt = [];
+  let n = start;
+  toast(`Lade ${files.length} Foto${files.length > 1 ? "s" : ""} hoch …`);
+  for (const f of files) {
+    try {
+      const img = await bildLesen(f);
+      const [voll, ki] = await Promise.all([skaliere(img, 1600, 0.88, 1000), skaliere(img, 1092, 0.8)]);
+      await api(`/drafts/${d.id}/bild/${n}/ki`, { method: "PUT", body: ki, headers: { "content-type": "image/jpeg" } });
+      const r = await api(`/drafts/${d.id}/bild/${n}/voll?dazu=1`, { method: "PUT", body: voll, headers: { "content-type": "image/jpeg" } });
+      d.bilder = r.bilder; d.bildV = r.bildV; n++;
+    } catch (e) { kaputt.push(f.name); }
+  }
+  if (n > start) {
+    // neue Fotos hinter das Titelbild schieben
+    const ord = [0, ...Array.from({ length: n - start }, (_, k) => start + k), ...Array.from({ length: start - 1 }, (_, k) => k + 1)];
+    try { const r = await api(`/drafts/${d.id}/reihenfolge`, { method: "POST", json: { reihenfolge: ord } }); d.bildV = r.bildV; } catch (e) { toast(e.message); }
+  }
+  toast(kaputt.length ? `Nicht lesbar: ${kaputt.join(", ")}` : `${n - start} Foto${n - start > 1 ? "s" : ""} hinzugefügt ✓`, kaputt.length ? 8000 : 3000);
+  await ladeDrafts(); oeffneNeu(d.id);
+}
 // Fotos umsortieren: r = -1 nach vorne, 1 nach hinten, 0 als Titelbild
 async function entwurfsFotoVerschieben(d, i, r) {
   const ord = Array.from({ length: d.bilder }, (_, k) => k);
@@ -881,6 +905,7 @@ function oeffne(id) {
   <div class="ed">
     <div>
       <div class="bilder">${Array.from({ length: d.bilder }, (_, i) => `<div class="bw" data-crop="${i}" title="Zum Zuschneiden anklicken"><img src="${bildUrl(d, i)}" loading="lazy">${d.status === "eingestellt" || d.bilder < 2 ? "" : `<div class="k">${i ? `<button data-mv="${i}:-1" title="Nach vorne">◀</button>` : ""}${i < d.bilder - 1 ? `<button data-mv="${i}:1" title="Nach hinten">▶</button>` : ""}${i ? `<button data-mv="${i}:0" title="Als Titelbild">★</button>` : ""}</div>`}${i === 0 && d.bilder > 1 ? `<span class="tb">Titelbild</span>` : ""}<span class="tip">✂ zuschneiden</span></div>`).join("")}</div>
+      ${d.status === "eingestellt" ? "" : `<div class="row" style="margin-top:8px"><label class="btn s" style="cursor:pointer">＋ Fotos hinzufügen<input type="file" multiple accept="image/*,.heic,.heif" class="hidden" data-fotodazu></label><span class="small mut">kommen direkt hinter das Titelbild</span></div>`}
       <div class="box info"><b>KI:</b> ${esc(d.ki?.artikel || "")}<br>Sicherheit: <b>${esc(d.ki?.sicherheit || "–")}</b>${d.ki?.hinweise ? `<br>${esc(d.ki.hinweise)}` : ""}</div>
       <label class="f">Deine Infos / Änderungswunsch</label>
       <textarea id="wunsch-${id}" rows="3" placeholder="z. B. original LEGO, vollständig, mit Motor, getestet – oder: schreib rein, dass …"></textarea>
@@ -971,6 +996,8 @@ function oeffne(id) {
     if (mv) { e.stopPropagation(); const [i, r] = mv.dataset.mv.split(":").map(Number); return entwurfsFotoVerschieben(d, i, r); }
     const b = e.target.closest("[data-crop]"); if (b) entwurfsFotoZuschneiden(d, +b.dataset.crop);
   };
+  const dazu = $("[data-fotodazu]", w);
+  if (dazu) dazu.onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) entwurfsFotosDazu(d, f); };
   bindAktionen(w, d, speichern);
 }
 async function wechsleKategorie(d, kid) {

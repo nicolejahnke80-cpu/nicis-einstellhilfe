@@ -559,7 +559,7 @@ function renderNeu() {
           <span class="sp"></span>${a.status ? `<span class="chip acc">${a.status}</span>` : ""}
           ${ai > 0 && !a.status ? `<button class="btn s" data-merge="${ai}" title="Fotos zum Artikel darüber hinzufügen">↑ zusammenführen</button>` : ""}
           ${!a.status ? `<button class="btn s d" data-del="${ai}">Entfernen</button>` : ""}</div>
-        <div class="thumbs">${a.urls.map((u, fi) => `<div class="th ${fi === a.haupt ? "main" : ""}"><img src="${u}" loading="lazy"><button class="x" data-x="${ai}:${fi}">✕</button>${a.status ? "" : `<button class="cr" data-cr="${ai}:${fi}" title="Zuschneiden">✂</button>`}<button class="st" data-st="${ai}:${fi}">${fi === a.haupt ? "★ Titelbild" : "☆ Titelbild"}</button></div>`).join("")}</div>
+        <div class="thumbs">${a.urls.map((u, fi) => `<div class="th ${fi === a.haupt ? "main" : ""}"><img src="${u}" loading="lazy" onerror="heicVorschau(this,${ai},${fi})"><button class="x" data-x="${ai}:${fi}">✕</button>${a.status ? "" : `<button class="cr" data-cr="${ai}:${fi}" title="Zuschneiden">✂</button>`}<button class="st" data-st="${ai}:${fi}">${fi === a.haupt ? "★ Titelbild" : "☆ Titelbild"}</button></div>`).join("")}</div>
       </div>
       <div>
         <label class="f" style="margin-top:0">Hinweis für die KI (optional)</label>
@@ -613,6 +613,40 @@ function ladeBild(file) {
     img.src = u;
   });
 }
+// HEIC (iPhone-Fotos) kann nicht jeder Browser lesen – dann umwandeln
+let heicLib = null;
+function ladeHeic() {
+  return heicLib ||= new Promise((ok, no) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js";
+    sc.onload = () => ok(window.heic2any); sc.onerror = () => { heicLib = null; no(new Error("HEIC-Umwandlung nicht verfügbar")); };
+    document.head.appendChild(sc);
+  });
+}
+const istHeic = f => /\.(heic|heif)$/i.test(f.name || "") || /heic|heif/i.test(f.type || "");
+async function bildLesen(file) {
+  try { return await ladeBild(file); }
+  catch (e) {
+    if (!istHeic(file)) throw e;
+    const h = await ladeHeic();
+    let b = await h({ blob: file, toType: "image/jpeg", quality: 0.92 });
+    if (Array.isArray(b)) b = b[0];
+    return ladeBild(new File([b], (file.name || "foto").replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" }));
+  }
+}
+// Vorschau für HEIC-Fotos, die der Browser nicht direkt zeigt
+async function heicVorschau(img, ai, fi) {
+  const a = neue[ai], f = a?.files[fi];
+  if (!f || !istHeic(f) || img.dataset.heic) return;
+  img.dataset.heic = "1";
+  try {
+    const h = await ladeHeic();
+    let b = await h({ blob: f, toType: "image/jpeg", quality: 0.92 });
+    if (Array.isArray(b)) b = b[0];
+    const neu = new File([b], f.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" });
+    URL.revokeObjectURL(a.urls[fi]); a.files[fi] = neu; a.urls[fi] = URL.createObjectURL(neu); img.src = a.urls[fi];
+  } catch {}
+}
 /** max = größte Seite höchstens, min = größte Seite mindestens (eBay verlangt ≥ 500 px, wir nehmen 1000) */
 function skaliere(img, max, q, min = 0) {
   const lang = Math.max(img.naturalWidth, img.naturalHeight);
@@ -629,25 +663,49 @@ $("#neuStart").onclick = async () => {
   const btn = $("#neuStart"); btn.disabled = true; aktiv = -1; neuerFaellig = true;
   const liste = [...neue];
   for (const a of liste) {
+    let d = null;
     try {
       const files = [a.files[a.haupt], ...a.files.filter((_, i) => i !== a.haupt)];
       a.status = "lädt Fotos hoch …"; renderNeu();
-      const d = await api("/drafts", { method: "POST", json: { bilder: files.length, name: a.name, hinweis: a.hinweis, shopWunsch: a.shopWunsch, preisWunsch: a.preisWunsch, lagerplatz: a.lagerplatz, menge: a.menge } });
+      d = await api("/drafts", { method: "POST", json: { bilder: files.length, name: a.name, hinweis: a.hinweis, shopWunsch: a.shopWunsch, preisWunsch: a.preisWunsch, lagerplatz: a.lagerplatz, menge: a.menge } });
+      // Fotos der Reihe nach lesen (Titelbild bleibt vorne); nicht lesbare Fotos werden übersprungen
+      const kaputt = [];
       let fertig = 0, pos = 0;
+      const gelesen = new Map();
       const w = async () => {
         while (pos < files.length) {
-          const i = pos++;
-          const img = await ladeBild(files[i]);
-          const [voll, ki] = await Promise.all([skaliere(img, 1600, 0.88, 1000), skaliere(img, 1092, 0.8)]);
-          await api(`/drafts/${d.id}/bild/${i}/voll`, { method: "PUT", body: voll, headers: { "content-type": "image/jpeg" } });
-          await api(`/drafts/${d.id}/bild/${i}/ki`, { method: "PUT", body: ki, headers: { "content-type": "image/jpeg" } });
-          a.status = `lädt Fotos hoch … ${++fertig}/${files.length}`; renderNeu();
+          const fi = pos++;
+          try {
+            const img = await bildLesen(files[fi]);
+            gelesen.set(fi, await Promise.all([skaliere(img, 1600, 0.88, 1000), skaliere(img, 1092, 0.8)]));
+          } catch { kaputt.push(files[fi].name || `Foto ${fi + 1}`); gelesen.set(fi, null); }
         }
       };
       await Promise.all([w(), w(), w()]);
+      const fertigeBilder = files.map((_, fi) => gelesen.get(fi)).filter(Boolean);
+      if (!fertigeBilder.length) { await api(`/drafts/${d.id}`, { method: "DELETE" }).catch(() => {}); throw new Error("Die Fotos lassen sich nicht lesen – bitte als JPG speichern."); }
+      pos = 0;
+      const hoch = async () => {
+        while (pos < fertigeBilder.length) {
+          const i = pos++;
+          const [voll, ki] = fertigeBilder[i];
+          await api(`/drafts/${d.id}/bild/${i}/voll`, { method: "PUT", body: voll, headers: { "content-type": "image/jpeg" } });
+          await api(`/drafts/${d.id}/bild/${i}/ki`, { method: "PUT", body: ki, headers: { "content-type": "image/jpeg" } });
+          a.status = `lädt Fotos hoch … ${++fertig}/${fertigeBilder.length}`; renderNeu();
+        }
+      };
+      await Promise.all([hoch(), hoch(), hoch()]);
+      if (fertigeBilder.length < files.length) {
+        await api(`/drafts/${d.id}`, { method: "PUT", json: { bilder: fertigeBilder.length } });
+        toast(`${kaputt.length} Foto${kaputt.length > 1 ? "s" : ""} ließ${kaputt.length > 1 ? "en" : ""} sich nicht lesen und wurde${kaputt.length > 1 ? "n" : ""} weggelassen: ${kaputt.join(", ")}`, 9000);
+      }
       await fetch("/api/analyse", { method: "POST", headers: { "x-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ id: d.id }) });
       neue.splice(neue.indexOf(a), 1); renderNeu();
-    } catch (e) { a.status = "Fehler: " + e.message; renderNeu(); }
+    } catch (e) {
+      // halben Entwurf wieder wegräumen, Artikel bleibt hier zum neuen Versuch
+      if (d?.id) await api(`/drafts/${d.id}`, { method: "DELETE" }).catch(() => {});
+      a.status = ""; renderNeu(); toast("Fehler bei Artikel: " + e.message + " – bitte noch mal auf Analysieren klicken.", 9000);
+    }
   }
   btn.disabled = false;
   toast("Läuft! Die KI arbeitet jetzt im Hintergrund – du kannst weitermachen.");

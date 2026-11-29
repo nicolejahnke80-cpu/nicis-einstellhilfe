@@ -47,3 +47,8 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 ## 29.11.2026 – Fotos umsortieren
 - Neue Artikel (Entwürfe): auf jedem Foto ◀ ▶ (verschieben) und ★ (als Titelbild). Neue Route POST /api/drafts/:id/reihenfolge sortiert die gespeicherten Fotos (voll + ki) und schon hochgeladene eBay-Bilder mit um.
 - Alte Angebote: zusätzlich zu ★ jetzt auch ◀ ▶.
+
+## 29.11.2026 – Fotos, die sich nicht lesen lassen
+- Beim Analysieren werden erst alle Fotos gelesen; nicht lesbare werden übersprungen (Hinweis mit Dateinamen), statt den ganzen Artikel halb hochgeladen hängen zu lassen. Fotoanzahl wird per PUT {bilder} verkleinert (nur verkleinern erlaubt).
+- HEIC-Fotos (iPhone) werden bei Bedarf mit heic2any (cdnjs) in JPG umgewandelt, auch für die Vorschau.
+- Bei Fehler wird der halbe Entwurf gelöscht; der Artikel bleibt unter „Neue Artikel“ für einen neuen Versuch.

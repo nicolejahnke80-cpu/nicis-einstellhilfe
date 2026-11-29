@@ -202,6 +202,30 @@ export default async (req: Request, context: Context) => {
         }
         return json({ ok: true });
       }
+      // Fotos umsortieren: POST /drafts/:id/reihenfolge {reihenfolge: [alte Positionen in neuer Reihenfolge]}
+      if (m === "POST" && seg[2] === "reihenfolge") {
+        if (d.status === "eingestellt") return json({ fehler: "Schon eingestellt" }, 409);
+        const anz = Math.min(Number(d.bilder) || 0, 24);
+        const r = ((await req.json().catch(() => ({}))) as any).reihenfolge;
+        const ok = Array.isArray(r) && r.length === anz && [...r].map(Number).sort((a, b) => a - b).every((x, i) => x === i);
+        if (!ok) return json({ fehler: "Ungültige Reihenfolge" }, 400);
+        const alt = await Promise.all(r.map(async (q: number) => ({
+          voll: await db().get(imgKey(d.id, Number(q), "voll"), { type: "arrayBuffer" }),
+          ki: await db().get(imgKey(d.id, Number(q), "ki"), { type: "arrayBuffer" }),
+        })));
+        for (let i = 0; i < anz; i++) {
+          for (const art of ["voll", "ki"] as const) {
+            const b = alt[i][art];
+            if (b) await db().set(imgKey(d.id, i, art), b as ArrayBuffer);
+            else await db().delete(imgKey(d.id, i, art)).catch(() => {});
+          }
+        }
+        if (Array.isArray(d.ebayBilder) && d.ebayBilder.length) d.ebayBilder = r.map((q: number) => d.ebayBilder[Number(q)] || null);
+        d.geprueft = null;
+        d.bildV = Date.now();
+        await saveDraft(d);
+        return json({ ok: true, bildV: d.bildV });
+      }
       // Foto ansehen: GET /drafts/:id/bild/:n?t=...  (&art=voll für das große Foto, z. B. zum Zuschneiden)
       if (m === "GET" && seg[2] === "bild") {
         const n = Number(seg[3]);

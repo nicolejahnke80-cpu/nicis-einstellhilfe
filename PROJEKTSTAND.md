@@ -43,3 +43,7 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - **Fix Fotogröße** (26.11.2026): eBay lehnt Fotos unter 500 px (längste Seite) ab – zugeschnittene Fotos werden jetzt auf mind. 1000 px gebracht (`skaliere(img, max, q, min)`), eBay-Fotos werden zum Zuschneiden in der größten Variante (s-l1600 / $_57) geholt. Fehler beim Übernehmen stehen jetzt direkt über dem Knopf, bei Bildfehlern mit „Fotos zurücksetzen“.
 - **Fix Merkmale mit nur einem Wert** (26.11.2026): eBay-Fehler „Farbe darf nur einen Wert enthalten“. Beim Einstellen/Prüfen werden mehrere Werte bei Merkmalen ohne MULTI-Kardinalität zusammengefasst (`merkmalWerte`): Farbe → „Mehrfarbig“ falls angeboten, sonst „A / B“, bei reinen Auswahllisten der erste Wert.
 - **Shop-Kategorien** (26.11.2026): KI wählt nur noch Unterkategorien ohne weitere Unterkategorien (eBay nimmt Artikel nur dort auf). Fehlt die Shop-Kategorie, steht sie bei „Fehlt noch“ (fehlendeAngaben mit Shop-Daten). Alte Angebote: Shop-Kategorie wird geladen (Storefront.StoreCategoryID), die KI schlägt die passende vor, Auswahl im Editor + Anzeige in der Kurzansicht, Übernehmen setzt Storefront.
+
+## 29.11.2026 – Fotos umsortieren
+- Neue Artikel (Entwürfe): auf jedem Foto ◀ ▶ (verschieben) und ★ (als Titelbild). Neue Route POST /api/drafts/:id/reihenfolge sortiert die gespeicherten Fotos (voll + ki) und schon hochgeladene eBay-Bilder mit um.
+- Alte Angebote: zusätzlich zu ★ jetzt auch ◀ ▶.

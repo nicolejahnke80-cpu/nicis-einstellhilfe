@@ -130,6 +130,9 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--acc)
 .ed .bilder .bw:first-child img{aspect-ratio:4/3}
 .ed .bilder .bw .tip{position:absolute;bottom:5px;right:5px;background:#000a;color:#fff;border-radius:6px;font-size:11px;padding:1px 6px;display:none}
 .ed .bilder .bw:hover .tip{display:block}
+.ed .bilder .bw .k{position:absolute;top:4px;right:4px;display:flex;gap:4px}
+.ed .bilder .bw .k button,.altfotos .af .k button{border:0;background:#000a;color:#fff;border-radius:6px;font-size:13px;padding:3px 8px;cursor:pointer}
+.ed .bilder .bw .tb{position:absolute;left:6px;bottom:6px;background:var(--acc);color:#fff;font-size:11px;border-radius:6px;padding:1px 7px}
 
 /* Alte Angebote */
 .az{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;cursor:pointer}
@@ -676,6 +679,17 @@ async function entwurfsFotoZuschneiden(d, i) {
     await ladeDrafts(); oeffneNeu(d.id);
   } catch (e) { toast(e.message); }
 }
+// Fotos umsortieren: r = -1 nach vorne, 1 nach hinten, 0 als Titelbild
+async function entwurfsFotoVerschieben(d, i, r) {
+  const ord = Array.from({ length: d.bilder }, (_, k) => k);
+  const [x] = ord.splice(i, 1);
+  ord.splice(r === 0 ? 0 : Math.max(0, Math.min(d.bilder - 1, i + r)), 0, x);
+  try {
+    const res = await api(`/drafts/${d.id}/reihenfolge`, { method: "POST", json: { reihenfolge: ord } });
+    d.bildV = res.bildV; toast(r === 0 ? "Neues Titelbild ✓" : "Reihenfolge geändert ✓");
+    await ladeDrafts(); oeffneNeu(d.id);
+  } catch (e) { toast(e.message); }
+}
 function statusChip(d) {
   if (d.status === "analysiere") return `<span class="chip acc"><span class="spin"></span> KI arbeitet …</span>`;
   if (d.status === "neu") return `<span class="chip">wartet</span>`;
@@ -808,7 +822,7 @@ function oeffne(id) {
   w.innerHTML = `
   <div class="ed">
     <div>
-      <div class="bilder">${Array.from({ length: d.bilder }, (_, i) => `<div class="bw" data-crop="${i}" title="Zum Zuschneiden anklicken"><img src="${bildUrl(d, i)}" loading="lazy"><span class="tip">✂ zuschneiden</span></div>`).join("")}</div>
+      <div class="bilder">${Array.from({ length: d.bilder }, (_, i) => `<div class="bw" data-crop="${i}" title="Zum Zuschneiden anklicken"><img src="${bildUrl(d, i)}" loading="lazy">${d.status === "eingestellt" || d.bilder < 2 ? "" : `<div class="k">${i ? `<button data-mv="${i}:-1" title="Nach vorne">◀</button>` : ""}${i < d.bilder - 1 ? `<button data-mv="${i}:1" title="Nach hinten">▶</button>` : ""}${i ? `<button data-mv="${i}:0" title="Als Titelbild">★</button>` : ""}</div>`}${i === 0 && d.bilder > 1 ? `<span class="tb">Titelbild</span>` : ""}<span class="tip">✂ zuschneiden</span></div>`).join("")}</div>
       <div class="box info"><b>KI:</b> ${esc(d.ki?.artikel || "")}<br>Sicherheit: <b>${esc(d.ki?.sicherheit || "–")}</b>${d.ki?.hinweise ? `<br>${esc(d.ki.hinweise)}` : ""}</div>
       <label class="f">Deine Infos / Änderungswunsch</label>
       <textarea id="wunsch-${id}" rows="3" placeholder="z. B. original LEGO, vollständig, mit Motor, getestet – oder: schreib rein, dass …"></textarea>
@@ -894,7 +908,11 @@ function oeffne(id) {
     d._kandidaten = r;
   };
   $("button", ks).onclick = sucheKat; $("input", ks).onkeydown = e => { if (e.key === "Enter") sucheKat(); };
-  $(".bilder", w).onclick = e => { const b = e.target.closest("[data-crop]"); if (b) entwurfsFotoZuschneiden(d, +b.dataset.crop); };
+  $(".bilder", w).onclick = e => {
+    const mv = e.target.closest("[data-mv]");
+    if (mv) { e.stopPropagation(); const [i, r] = mv.dataset.mv.split(":").map(Number); return entwurfsFotoVerschieben(d, i, r); }
+    const b = e.target.closest("[data-crop]"); if (b) entwurfsFotoZuschneiden(d, +b.dataset.crop);
+  };
   bindAktionen(w, d, speichern);
 }
 async function wechsleKategorie(d, kid) {
@@ -1209,7 +1227,7 @@ function altEditor(w, id, v) {
   const o = v.original, n = v.neu, item = (ALT.liste?.items || []).find(x => x.itemId === id) || {}, tr = item.traffic;
   const zeigeFotos = () => {
     $(".altfotos", w).innerHTML = n.bilder.map((u, i) => `<div class="af"><img src="${esc(u)}" loading="lazy" alt=""><div class="k">
-      <button data-f="crop" data-i="${i}" title="Zuschneiden">✂</button>${i ? `<button data-f="star" data-i="${i}" title="Als Titelbild">★</button>` : ""}${n.bilder.length > 1 ? `<button data-f="del" data-i="${i}" title="Foto entfernen">✕</button>` : ""}</div></div>`).join("");
+      <button data-f="crop" data-i="${i}" title="Zuschneiden">✂</button>${i ? `<button data-f="links" data-i="${i}" title="Nach vorne">◀</button>` : ""}${i < n.bilder.length - 1 ? `<button data-f="rechts" data-i="${i}" title="Nach hinten">▶</button>` : ""}${i ? `<button data-f="star" data-i="${i}" title="Als Titelbild">★</button>` : ""}${n.bilder.length > 1 ? `<button data-f="del" data-i="${i}" title="Foto entfernen">✕</button>` : ""}</div></div>`).join("");
   };
   w.innerHTML = `
   <div class="ed alted">
@@ -1312,6 +1330,7 @@ function altEditor(w, id, v) {
     if (f === "html") { const ta = $("[data-k=beschreibung]", w); ta.classList.toggle("hidden"); vsNeu.classList.toggle("hidden", !ta.classList.contains("hidden")); vsAlt.classList.add("hidden"); return; }
     if (f === "altb") { if (!vsAlt.srcdoc) vsAlt.srcdoc = `<base target="_blank"><body style="margin:12px">${o.beschreibung || ""}`; const zeigAlt = vsAlt.classList.contains("hidden"); vsAlt.classList.toggle("hidden", !zeigAlt); vsNeu.classList.toggle("hidden", zeigAlt); $("[data-k=beschreibung]", w).classList.add("hidden"); e.target.textContent = zeigAlt ? "Neue ansehen" : "Alte ansehen"; return; }
     if (f === "star") { n.bilder.unshift(...n.bilder.splice(i, 1)); zeigeFotos(); return speichern(true); }
+    if (f === "links" || f === "rechts") { const j = f === "links" ? i - 1 : i + 1; if (j < 0 || j >= n.bilder.length) return; [n.bilder[i], n.bilder[j]] = [n.bilder[j], n.bilder[i]]; zeigeFotos(); return speichern(true); }
     if (f === "del") { n.bilder.splice(i, 1); zeigeFotos(); return speichern(true); }
     if (f === "fotosReset") { n.bilder = [...o.bilder]; zeigeFotos(); await speichern(true); toast("Fotos zurückgesetzt – jetzt noch mal zuschneiden oder direkt übernehmen."); return; }
     if (f === "crop") {

@@ -79,6 +79,11 @@ textarea{resize:vertical;min-height:70px}
 
 /* Entwürfe */
 .dl{display:flex;flex-direction:column;gap:10px}
+.micw{position:relative}.micw textarea{width:100%;padding-right:44px}
+.micw .mic{position:absolute;right:6px;top:6px}
+.mic{border:1px solid #ddd;background:#fff;border-radius:50%;width:34px;height:34px;font-size:16px;cursor:pointer;flex:none;line-height:1}
+.mic.an{background:#e53935;border-color:#e53935;animation:puls 1.2s infinite}
+@keyframes puls{0%,100%{box-shadow:0 0 0 0 #e5393566}50%{box-shadow:0 0 0 7px #e5393500}}
 .card.bereit{display:flex;align-items:center;gap:12px}
 .card.bereit .bz{display:flex;align-items:center;gap:12px;flex:1;cursor:pointer;min-width:0}
 .card.bereit .bz input{width:22px;height:22px;flex:none}
@@ -413,6 +418,44 @@ function tab(n) {
   if (n === "alt") ladeAlt();
 }
 
+// ---------- Sprechen statt tippen (Spracherkennung des Browsers, Deutsch) ----------
+let MIC = null;
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-mic]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if (MIC) { const war = MIC.btn; MIC.rec.stop(); if (war === b) return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast("Dieser Browser kann keine Spracheingabe. In Chrome oder Safari geht's – oder am Mac 2× die Fn-Taste drücken (Diktieren).", 7000);
+  const feld0 = b.parentElement.querySelector("textarea, input[type=text]");
+  if (!feld0) return;
+  // Feld wiederfinden, falls die Liste neu gezeichnet wird
+  const karte = feld0.closest(".neu")?.dataset.nid, entw = feld0.closest("[data-id]")?.dataset.id;
+  const sel = feld0.id ? "#" + feld0.id : feld0.dataset.f ? `[data-f="${feld0.dataset.f}"]` : feld0.dataset.q ? `[data-q="${feld0.dataset.q}"]` : null;
+  const finde = () => feld0.isConnected ? feld0 : (karte ? $(`.neu[data-nid="${karte}"] ${sel}`) : entw ? $(`[data-id="${entw}"] ${sel}`) : sel ? $(sel) : null);
+  const basis = feld0.value.trim();
+  let fertig = "";
+  const rec = new SR();
+  rec.lang = "de-DE"; rec.continuous = true; rec.interimResults = true;
+  rec.onresult = ev => {
+    let zwischen = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const t = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) fertig += (fertig ? " " : "") + t.trim(); else zwischen += t;
+    }
+    const f = finde(); if (!f) return;
+    f.value = [basis, fertig, zwischen.trim()].filter(Boolean).join(basis && !/[.,;:!?]$/.test(basis) ? ", " : " ");
+    f.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const aus = () => { b.classList.remove("an"); b.textContent = "🎤"; if (MIC?.rec === rec) MIC = null; const f = finde(); if (f) { f.dispatchEvent(new Event("input", { bubbles: true })); f.focus(); } };
+  rec.onend = aus;
+  rec.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("Bitte das Mikrofon für diese Seite erlauben (Symbol in der Adresszeile).", 6000); else if (ev.error !== "no-speech" && ev.error !== "aborted") toast("Spracheingabe: " + ev.error); };
+  try { rec.start(); } catch (err) { return toast("Spracheingabe ging nicht: " + err.message); }
+  MIC = { rec, btn: b };
+  b.classList.add("an"); b.textContent = "⏹";
+  feld0.focus();
+  toast("Sprich jetzt – zum Beenden noch mal auf ⏹ tippen.", 3000);
+}, true);
+
 // ---------- Zuschneiden ----------
 /** Öffnet das Zuschneide-Fenster. src = Bild-Adresse (gleiche Herkunft oder blob:) → Promise<Blob|null> */
 function zuschneiden(src) {
@@ -612,7 +655,7 @@ function renderNeu() {
       </div>
       <div>
         <label class="f" style="margin-top:0">Hinweis für die KI (optional)</label>
-        <textarea data-f="hinweis" placeholder="z. B. getestet, funktioniert · Anleitung fehlt · Kratzer hinten">${esc(a.hinweis)}</textarea>
+        <div class="micw"><textarea data-f="hinweis" placeholder="z. B. getestet, funktioniert · Anleitung fehlt · Kratzer hinten">${esc(a.hinweis)}</textarea><button type="button" class="mic" data-mic title="Sprechen statt tippen">🎤</button></div>
         <label class="f">Shop</label>
         <div class="seg" data-seg="${ai}">${[["auto", "Automatisch"], ["nicideen", "Nicideen"], ["wonderland", "Wonderland"]].map(([v, t]) => `<button data-v="${v}" class="${a.shopWunsch === v ? "on" : ""}">${t}</button>`).join("")}</div>
         <label class="f">Preiswunsch (optional)</label>
@@ -914,7 +957,7 @@ function pruefKarte(d) {
           ${d.ki?.hinweise ? `<div class="frage">💬 ${esc(d.ki.hinweise)}</div>` : ""}
           ${d.fehler ? `<div class="box err">${esc(d.fehler)}</div>` : ""}
           ${d.fehlt?.length ? `<div class="box warn" style="padding:6px 10px">Fehlt: ${d.fehlt.map(esc).join(", ")}</div>` : ""}
-          <div class="zeile"><input type="text" data-q="wunsch" placeholder="Info für die KI, z. B. „getestet, läuft, ohne OVP“ – dann Enter" style="flex:1"><button class="btn s" data-qa="anpassen">✎ Anpassen</button></div>
+          <div class="zeile"><input type="text" data-q="wunsch" placeholder="Info für die KI, z. B. „getestet, läuft, ohne OVP“ – dann Enter" style="flex:1"><button type="button" class="mic" data-mic title="Sprechen statt tippen">🎤</button><button class="btn s" data-qa="anpassen">✎ Anpassen</button></div>
         </div>
         <div class="rechts">
           ${statusChip(d)}
@@ -999,7 +1042,7 @@ function oeffne(id) {
       ${d.status === "eingestellt" ? "" : `<div class="row" style="margin-top:8px"><label class="btn s" style="cursor:pointer">＋ Fotos hinzufügen<input type="file" multiple accept="image/*,.heic,.heif" class="hidden" data-fotodazu></label><span class="small mut">kommen direkt hinter das Titelbild</span></div>`}
       <div class="box info"><b>KI:</b> ${esc(d.ki?.artikel || "")}<br>Sicherheit: <b>${esc(d.ki?.sicherheit || "–")}</b>${d.ki?.hinweise ? `<br>${esc(d.ki.hinweise)}` : ""}</div>
       <label class="f">Deine Infos / Änderungswunsch</label>
-      <textarea id="wunsch-${id}" rows="3" placeholder="z. B. original LEGO, vollständig, mit Motor, getestet – oder: schreib rein, dass …"></textarea>
+      <div class="micw"><textarea id="wunsch-${id}" rows="3" placeholder="z. B. original LEGO, vollständig, mit Motor, getestet – oder: schreib rein, dass …"></textarea><button type="button" class="mic" data-mic title="Sprechen statt tippen">🎤</button></div>
       <div class="row" style="margin-top:8px"><button class="btn p s" data-a="anpassen">✎ Text anpassen</button><button class="btn s" data-a="neu">Neu mit Fotos analysieren</button></div>
       <div class="small mut" style="margin-top:6px">„Text anpassen“ ändert Titel, Zustand und Beschreibung nach deinen Infos (schnell, günstig). „Neu mit Fotos“ macht alles komplett neu.</div>
       ${d.hinweis ? `<div class="box">Bisherige Infos: ${esc(d.hinweis).replace(/\n/g, "<br>")}</div>` : ""}
@@ -1460,7 +1503,7 @@ function altEditor(w, id, v) {
         <div class="row" style="margin-top:8px"><input type="number" min="5" max="80" value="10" data-f="prozent" style="width:80px"><span>% Rabatt</span><button class="btn s" data-f="angebot">Senden</button></div>
         <div class="small mut" style="margin-top:4px">Gilt 2 Tage. Wer das Angebot beobachtet, bekommt eine Nachricht.</div></div>` : ""}
       <label class="f">Infos für die KI</label>
-      <textarea data-f="wunsch" rows="3" placeholder="z. B. getestet, funktioniert · Preis nicht unter 20 € · Anleitung fehlt"></textarea>
+      <div class="micw"><textarea data-f="wunsch" rows="3" placeholder="z. B. getestet, funktioniert · Preis nicht unter 20 € · Anleitung fehlt"></textarea><button type="button" class="mic" data-mic title="Sprechen statt tippen">🎤</button></div>
       <div class="row" style="margin-top:8px"><button class="btn s" data-f="neu">✎ Neu vorschlagen</button></div>
       ${v.wunsch ? `<div class="box" style="background:#f4f0ea">Deine Infos (fließen in jeden Vorschlag ein):<br>${esc(v.wunsch).replace(/\n/g, "<br>")}</div>` : ""}
     </div>

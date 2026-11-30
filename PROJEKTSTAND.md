@@ -71,3 +71,6 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 ## 30.11.2026 – KI startet automatisch
 - „Neue Artikel“: Artikel, in die keine Fotos mehr kommen (nicht der aktive), werden nach 15 s ohne Änderung automatisch hochgeladen und analysiert (artikelStarten). Abschaltbar per Kästchen (localStorage autoKi). Tippen/Klicken in der Karte setzt den Zähler zurück; nach Fehler kein Auto-Neuversuch.
 - renderNeu behält den Fokus (z. B. beim Lagerplatz-Tippen).
+
+## 30.11.2026 – Sprechen statt tippen
+- 🎤-Knopf an allen Feldern „Infos/Hinweis für die KI“ (Neue Artikel, Entwürfe-Zeile, Entwurf-Details, alte Angebote). Web Speech API (de-DE, fortlaufend, Zwischenergebnisse), hängt an vorhandenen Text an; findet das Feld wieder, wenn die Liste neu gezeichnet wird.

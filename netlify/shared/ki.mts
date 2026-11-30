@@ -82,6 +82,9 @@ ${vorlage}
 </vorlage>`;
 }
 
+/** Nicis feste Regel für Discs (Spiele, CDs, DVDs, Blu-rays) */
+export const DISCREGEL = `- DISCS (Videospiel-Discs, CDs, DVDs, Blu-rays, Hörspiel-CDs): NIE schreiben, dass die Disc getestet wurde, läuft, funktioniert oder „einwandfrei“ ist – weder in Titel, Zustand noch Beschreibung, auch nicht, wenn es im alten Angebot oder im Hinweis steht. Nur den sichtbaren Zustand beschreiben (z. B. „leichte Gebrauchsspuren“, „wenige feine Kratzer“, „Disc ohne sichtbare Kratzer“). Bei Discs auch NICHT nachfragen, ob sie funktionieren.`;
+
 const TITELREGELN = `- Titel: max. 80 Zeichen. Emoji-Regeln des Shops beibehalten (höchstens ein Emoji, ganz vorn). Die folgenden Titelregeln haben Vorrang vor dem Stil ihrer alten Titel:
   - Aufbau: Marke → Serie/Modell → exakte Modell-, Set- oder Artikelnummer (wenn auf den Fotos lesbar oder im Hinweis genannt) → was es ist → Größe/Farbe/Plattform → Zustand und Extras (z. B. OVP, komplett, mit Anleitung, getestet – nur wenn belegt). Die Suchbegriffe, die ein Käufer eintippen würde, nach vorn.
   - Videospiele: Spielname + Konsole ausgeschrieben + Kürzel (z. B. „Super Nintendo SNES“, „Nintendo 64 N64“) + PAL + Modul/Disc + OVP/komplett/Anleitung + Erscheinungsjahr, wenn bekannt.
@@ -117,7 +120,7 @@ const ANGEBOT_TOOL: any = {
       batterie: { type: "boolean", description: "true, wenn der Artikel Batterien oder Akkus enthält oder damit betrieben wird (auch Knopfzellen, Spielmodule mit Speicherbatterie, Controller/Telefone mit Akku, elektronisches Spielzeug). Sonst false." },
       unter3: { type: "boolean", description: "true, wenn Spielzeug oder Sammelartikel mit Kleinteilen, der nicht für Kinder unter 3 Jahren geeignet ist (z. B. LEGO, Figuren, Spielmodule, Karten, Brettspiele mit Kleinteilen). Sonst false." },
       sicherheit: { type: "string", enum: ["hoch", "mittel", "niedrig"], description: "Wie sicher ist die Erkennung insgesamt?" },
-      hinweise: { type: "string", description: "Höchstens EINE kurze Rückfrage an Nicole (max. 15 Wörter), nur wenn sie für Käufer wirklich wichtig ist und auf den Fotos nicht erkennbar ist (z. B. „Funktioniert es?“). Sonst leer." },
+      hinweise: { type: "string", description: "Höchstens EINE kurze Rückfrage an Nicole (max. 15 Wörter), nur wenn sie für Käufer wirklich wichtig ist und auf den Fotos nicht erkennbar ist (z. B. „Funktioniert es?“). Bei Discs (Spiele, CDs, DVDs, Blu-rays) NIE nach der Funktion fragen. Sonst leer." },
     },
     required: ["artikel", "shop", "suchbegriff", "titel", "zustand_stufe", "zustand_text", "merkmale", "beschreibung_html", "sicherheit", "batterie", "unter3"],
   },
@@ -175,6 +178,7 @@ Grundregeln:
 - Alles auf Deutsch.
 - Wähle den passenden Shop anhand von „Was gehört hierher“ und ihrer Shop-Kategorien.
 ${TITELREGELN}
+${DISCREGEL}
 - Batterie-Entsorgungshinweis und „Nicht für Kinder unter 3 Jahren“ NICHT selbst in die Beschreibung schreiben (auch nicht aus alten Angeboten übernehmen) – die werden automatisch angehängt, wenn das Kreuzchen gesetzt ist.
 - Beschreibung: Übernimm die Vorlage des gewählten Shops 1:1 in Aufbau, HTML, CSS, Farben, Überschriften und festen Textbausteinen (z. B. Versand-, Rechts- oder Grußtexte). Ersetze nur die artikelbezogenen Inhalte. Kein JavaScript, keine externen Bilder einfügen.
 - Ehrlich bleiben: Nichts behaupten, was nicht auf den Fotos zu sehen ist oder im Hinweis von Nicole steht (z. B. „getestet“, „funktioniert“, „vollständig“). Sichtbare Mängel nennen.
@@ -353,6 +357,7 @@ Regeln:
 - Beschreibung: HTML-Aufbau, CSS, Farben, Überschriften und feste Textbausteine exakt beibehalten; nur Inhalte ändern/ergänzen.
 - Was Nicole sagt, gilt (z. B. „getestet, funktioniert“, „vollständig“, „mit Anleitung“). Widersprüchliche alte Aussagen (z. B. „kann nicht beurteilt werden“) entfernen.
 - Sonst nichts erfinden.
+${DISCREGEL}
 - Titel nur ändern, wenn der Wunsch ihn betrifft oder eine neue Info für Käufer wichtig ist (max. 80 Zeichen, Emoji-Stil beibehalten).
 
 Nicoles Infos / Wunsch:
@@ -409,7 +414,7 @@ const ALT_TOOL: any = {
       preis: { type: "number", description: "Empfohlener neuer Sofort-Kaufen-Preis in Euro (darf gleich bleiben)." },
       preis_begruendung: { type: "string", description: "1–2 Sätze, warum dieser Preis." },
       aenderungen: { type: "string", description: "Stichpunktartig in einem Satz: was wurde geändert (z. B. „Modellnummer in den Titel, ‚LESEN‘ entfernt, Preis 5 € runter“)." },
-      rueckfrage: { type: "string", description: "Höchstens EINE kurze Rückfrage an Nicole (max. 15 Wörter), nur wenn für Käufer wirklich wichtig. Sonst leer." },
+      rueckfrage: { type: "string", description: "Höchstens EINE kurze Rückfrage an Nicole (max. 15 Wörter), nur wenn für Käufer wirklich wichtig. Bei Discs (Spiele, CDs, DVDs, Blu-rays) NIE nach der Funktion fragen. Sonst leer." },
       shop_kategorie_id: { type: "string", description: "ID der passendsten Shop-Kategorie aus der Liste (genaueste Unterkategorie). Wenn die bisherige passt, dieselbe ID." },
       batterie: { type: "boolean", description: "true, wenn der Artikel Batterien oder Akkus enthält oder damit betrieben wird (auch Knopfzellen, Spielmodule mit Speicherbatterie, Akku-Geräte). Sonst false." },
       unter3: { type: "boolean", description: "true, wenn Spielzeug/Sammelartikel mit Kleinteilen, nicht für Kinder unter 3 Jahren geeignet. Sonst false." },
@@ -466,6 +471,7 @@ Stilregeln: ${cfg.stil}
 Regeln:
 - Alles auf Deutsch.
 ${TITELREGELN}
+${DISCREGEL}
 - Batterie-Entsorgungshinweis und „Nicht für Kinder unter 3 Jahren“ NICHT selbst in die Beschreibung schreiben (auch nicht aus alten Angeboten übernehmen) – die werden automatisch angehängt, wenn das Kreuzchen gesetzt ist.
 - Beschreibung: Übernimm die Vorlage des Shops 1:1 in Aufbau, HTML, CSS, Farben, Überschriften und festen Textbausteinen (z. B. Versand-, Rechts- oder Grußtexte, Hinweise). Fülle sie mit den Inhalten aus dem alten Angebot. Alle wichtigen Infos aus der alten Beschreibung behalten (Lieferumfang, Mängel, Funktion, Maße). Kein JavaScript, keine externen Bilder.
 - Ehrlich bleiben: Nichts behaupten, was nicht im alten Angebot steht, auf den Fotos zu sehen ist oder von Nicole kommt.

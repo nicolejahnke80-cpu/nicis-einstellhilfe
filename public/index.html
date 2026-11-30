@@ -84,11 +84,12 @@ textarea{resize:vertical;min-height:70px}
 .mic{border:1px solid #ddd;background:#fff;border-radius:50%;width:34px;height:34px;font-size:16px;cursor:pointer;flex:none;line-height:1}
 .mic.an{background:#e53935;border-color:#e53935;animation:puls 1.2s infinite}
 @keyframes puls{0%,100%{box-shadow:0 0 0 0 #e5393566}50%{box-shadow:0 0 0 7px #e5393500}}
-.card.bereit{display:flex;align-items:center;gap:12px}
-.card.bereit .bz{display:flex;align-items:center;gap:12px;flex:1;cursor:pointer;min-width:0}
-.card.bereit .bz input{width:22px;height:22px;flex:none}
-.card.bereit .bz img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none;background:#eee}
-.card.bereit .t{font-weight:600}
+.bereit{display:flex;align-items:center;gap:12px}
+.bereit .bk{display:flex;flex-direction:column;gap:6px}
+.bereit .bz{display:flex;align-items:center;gap:12px;flex:1;cursor:pointer;min-width:0}
+.bereit .bz input{width:22px;height:22px;flex:none}
+.bereit .bz img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none;background:#eee}
+.bereit .t{font-weight:600}
 .dz{display:grid;grid-template-columns:76px 1fr auto;gap:14px;align-items:center;cursor:pointer}
 .dz img{width:76px;height:76px;border-radius:10px;object-fit:cover;background:#eee}
 .dz .t{font-weight:600}
@@ -1021,7 +1022,8 @@ $("#entwListe").addEventListener("click", async e => {
 function oeffne(id) {
   const d = DRAFTS.find(x => x.id === id); if (!d) return;
   OFFEN = id;
-  const w = $(`#entwListe [data-id="${id}"] .edw`);
+  const w = $(`#entwListe [data-id="${id}"] .edw`) || $(`#bereitListe [data-id="${id}"] .edw`);
+  if (!w) return;
   if (d.status === "analysiere" || d.status === "neu" || d.status === "einstellen") { w.innerHTML = `<div class="box info">Bitte einen Moment – ${d.status === "einstellen" ? "der Artikel wird gerade eingestellt" : "die KI erstellt gerade das Angebot"}.</div>`; return; }
   if (d.status === "fehler") {
     w.innerHTML = `<div class="box err">${esc(d.fehler)}</div><div class="aktionen"><button class="btn p" data-a="neu">Noch mal analysieren</button><button class="btn d" data-a="del">Löschen</button></div>`;
@@ -1180,9 +1182,11 @@ function bindAktionen(w, d, speichern) {
 const AUSWAHL = new Set();
 function renderBereit(list) {
   const L = $("#bereitListe");
+  // offenen Editor nicht wegwerfen, solange darin gearbeitet wird
+  if (OFFEN && L.querySelector(`[data-id="${OFFEN}"] .edw .ed`) && list.find(d => d.id === OFFEN)) { $("#nBereit").textContent = list.length; return; }
   for (const id of [...AUSWAHL]) if (!list.find(d => d.id === id)) AUSWAHL.delete(id);
   L.innerHTML = list.length ? list.map(d => `
-    <div class="card bereit ${AUSWAHL.has(d.id) ? "ok" : ""}" data-bid="${d.id}">
+    <div class="card ${AUSWAHL.has(d.id) ? "ok" : ""}" data-bid="${d.id}" data-id="${d.id}"><div class="bereit">
       <label class="bz">
         <input type="checkbox" data-wahl="${d.id}" ${AUSWAHL.has(d.id) ? "checked" : ""}>
         <img src="${d.bilder ? bildUrl(d, 0) : ""}" loading="lazy">
@@ -1192,8 +1196,8 @@ function renderBereit(list) {
           ${d.fehlt?.length ? `<div class="box warn" style="margin-top:6px;padding:6px 10px">Fehlt: ${d.fehlt.map(esc).join(", ")}</div>` : ""}
         </div>
       </label>
-      <button class="btn s" data-zurueck="${d.id}">↩ Zurück</button>
-    </div>`).join("") : `<div class="leer">Noch nichts bereit. In „Entwürfe“ bei fertigen Artikeln auf „✓ Passt“ klicken.</div>`;
+      <div class="bk"><button class="btn s" data-bopen="${d.id}">Bearbeiten ▾</button><button class="btn s" data-zurueck="${d.id}">↩ Zurück</button></div>
+    </div><div class="edw"></div></div>`).join("") : `<div class="leer">Noch nichts bereit. In „Entwürfe“ bei fertigen Artikeln auf „✓ Passt“ klicken.</div>`;
   zaehleAuswahl();
 }
 function zaehleAuswahl() {
@@ -1207,6 +1211,12 @@ $("#bereitListe").addEventListener("change", e => {
   e.target.closest(".card").classList.toggle("ok", e.target.checked); zaehleAuswahl();
 });
 $("#bereitListe").addEventListener("click", async e => {
+  const bo = e.target.dataset.bopen;
+  if (bo) {
+    const edw = e.target.closest("[data-id]").querySelector(".edw");
+    if (OFFEN === bo && edw.innerHTML) { OFFEN = null; edw.innerHTML = ""; e.target.textContent = "Bearbeiten ▾"; ladeDrafts(); return; }
+    $$(".edw").forEach(x => x.innerHTML = ""); oeffne(bo); e.target.textContent = "Schließen ▴"; return;
+  }
   const id = e.target.dataset.zurueck; if (!id) return;
   AUSWAHL.delete(id);
   await api(`/drafts/${id}`, { method: "PUT", json: { abgehakt: false } });

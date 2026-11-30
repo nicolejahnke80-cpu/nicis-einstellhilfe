@@ -76,3 +76,4 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - 🎤-Knopf an allen Feldern „Infos/Hinweis für die KI“ (Neue Artikel, Entwürfe-Zeile, Entwurf-Details, alte Angebote). Web Speech API (de-DE, fortlaufend, Zwischenergebnisse), hängt an vorhandenen Text an; findet das Feld wieder, wenn die Liste neu gezeichnet wird.
 - 30.11.2026: DISCREGEL – bei Discs nie „getestet/läuft/funktioniert/einwandfrei“ schreiben und nicht nach der Funktion fragen (Analyse, Anpassen, alte Angebote).
 - 30.11.2026: „Info für die KI“ + Anpassen kann jetzt auch den Preis ändern (ANPASSEN_TOOL.preis, z. B. „Preis 15 Euro“, „5 Euro runter“).
+- 30.11.2026: „Bereit“: „Bearbeiten ▾“ öffnet den vollen Editor (wie in Entwürfen) direkt in der Karte; Liste wird nicht neu gezeichnet, solange er offen ist.

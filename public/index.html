@@ -130,6 +130,9 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--acc)
 .ed .bilder .bw:first-child img{aspect-ratio:4/3}
 .ed .bilder .bw .tip{position:absolute;bottom:5px;right:5px;background:#000a;color:#fff;border-radius:6px;font-size:11px;padding:1px 6px;display:none}
 .ed .bilder .bw:hover .tip{display:block}
+.pinfo{font-size:12.5px;margin:6px 0;border-radius:8px;padding:5px 9px;background:#f4f1ea}
+.pinfo.gelb{background:#fff6d6}.pinfo.rot{background:#fde4e1}.pinfo.gruen{background:#e6f4ea}
+.pinfo summary{cursor:pointer}.pinfo ul{margin:4px 0 6px 18px;padding:0}.pinfo li{margin:1px 0}
 .ed .bilder .bw .k{position:absolute;top:4px;right:4px;display:flex;gap:4px}
 .ed .bilder .bw .k button,.altfotos .af .k button{border:0;background:#000a;color:#fff;border-radius:6px;font-size:13px;padding:3px 8px;cursor:pointer}
 .ed .bilder .bw .tb{position:absolute;left:6px;bottom:6px;background:var(--acc);color:#fff;font-size:11px;border-radius:6px;padding:1px 7px}
@@ -828,6 +831,15 @@ function renderEntw(list) {
     if (offen) card.replaceWith(offen.parentElement); else oeffne(OFFEN);
   }
 }
+// Preis-Ampel: wie sicher ist der Preis (nur eBay-Daten)?
+const AMPEL = { gruen: "🟢", gelb: "🟡", rot: "🔴" };
+function preisInfo(pc, kurz = false) {
+  if (!pc) return "";
+  const link = `<a href="${esc(pc.recherche)}" target="_blank" rel="noopener">Verkaufte Preise bei eBay ansehen ↗</a>`;
+  const eig = pc.eigene?.beispiele?.length ? `<div><b>Deine Verkäufe:</b><ul>${pc.eigene.beispiele.map(i => `<li>${euro(i.preis)} · ${esc(i.datum)} · ${esc(i.titel)}</li>`).join("")}</ul></div>` : "";
+  const ang = pc.angebote?.beispiele?.length ? `<div><b>Vergleichbare Angebote:</b><ul>${pc.angebote.beispiele.map(v => `<li>${euro(v.gesamt)} · ${v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.titel)}</a>` : esc(v.titel)}</li>`).join("")}</ul></div>` : "";
+  return `<details class="pinfo ${pc.farbe}"><summary>${AMPEL[pc.farbe] || ""} ${esc(pc.grund)}${pc.farbe !== "gruen" ? ` · ${link}` : ""}</summary>${eig}${ang}${!eig && !ang ? "<div class='mut'>Nichts Vergleichbares gefunden.</div>" : ""}${pc.farbe === "gruen" ? `<div>${link}</div>` : ""}</details>`;
+}
 function pruefKarte(d) {
   const kat = (d.kategorien || []).find(k => k.id === d.kategorieId);
   const skat = (STATE?.shops?.[d.shop]?.daten?.storeKategorien || []).find(k => k.id === d.shopKategorieId);
@@ -845,6 +857,7 @@ function pruefKarte(d) {
             <select class="shopsel" data-q="shop">${["nicideen", "wonderland"].map(s => `<option value="${s}" ${d.shop === s ? "selected" : ""}>${SHOPNAME[s]}</option>`).join("")}</select>
             <span class="kat">${esc(katKurz)}${skat ? " · Shop: " + esc(skat.pfad.split(" > ").pop()) : ""}</span>
           </div>
+          ${preisInfo(d.preisCheck)}
           ${d.ki?.hinweise ? `<div class="frage">💬 ${esc(d.ki.hinweise)}</div>` : ""}
           ${d.fehler ? `<div class="box err">${esc(d.fehler)}</div>` : ""}
           ${d.fehlt?.length ? `<div class="box warn" style="padding:6px 10px">Fehlt: ${d.fehlt.map(esc).join(", ")}</div>` : ""}
@@ -948,7 +961,7 @@ function oeffne(id) {
       </div>
       <label class="f">Titel <span class="cnt" id="cnt-${id}"></span></label>
       <input type="text" data-k="titel" value="${esc(d.titel)}" maxlength="80">
-      ${d.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(d.ki.preisBegruendung)}</div>` : ""}
+      ${d.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(d.ki.preisBegruendung)}</div>` : ""}${preisInfo(d.preisCheck)}
       ${d.ki?.vergleich?.length ? `<details><summary>Vergleichsangebote bei eBay (${d.ki.vergleich.length})</summary><div class="verg">${d.ki.vergleich.map(v => `<div><b>${euro(v.gesamt)}</b> <span class="mut">(${euro(v.preis)} + ${euro(v.versand)})</span> · ${esc(v.zustand || "")} · ${esc(v.titel)}</div>`).join("")}</div></details>` : ""}
       <div class="grid2">
         <div><label class="f">eBay-Kategorie</label><select data-k="kategorieId">${d.kategorieId ? "" : '<option value="">– bitte wählen –</option>'}${(d.kategorien || []).map(k => `<option value="${esc(k.id)}" ${k.id === d.kategorieId ? "selected" : ""}>${esc(k.pfad)}</option>`).join("")}<option value="__suche">Andere Kategorie suchen …</option></select></div>
@@ -1249,7 +1262,7 @@ function renderAlt() {
       ${kurz ? `<div class="altkurz">
         <div class="zeile"><input type="text" data-kt="${i.itemId}" value="${esc(s.titel)}" maxlength="80" style="flex:1"><span class="small mut" data-kc>${[...s.titel].length}/80</span></div>
         <div class="knoepfe"><button class="btn ${s.abgehakt ? "g" : ""}" data-kpasst="${i.itemId}">${s.abgehakt ? "✓ Abgehakt" : "✓ Passt"}</button><button class="btn s" data-altopen="${i.itemId}">Details ▾</button></div>
-        <div class="zeile"><input type="text" data-kp="${i.itemId}" value="${String(s.preis ?? "").replace(".", ",")}"><span>€</span><span class="small mut">bisher ${euro(s.preisAlt)}${s.aenderungen ? " · " + esc(s.aenderungen) : ""}</span></div>
+        <div class="zeile"><input type="text" data-kp="${i.itemId}" value="${String(s.preis ?? "").replace(".", ",")}"><span>€</span><span class="small mut">bisher ${euro(s.preisAlt)}${s.aenderungen ? " · " + esc(s.aenderungen) : ""}</span></div>${preisInfo(s.preisCheck)}
         ${s.shopKat ? `<div class="small mut" style="grid-column:1/-1">🗂 Shop-Kategorie: <b>${esc(katName(ALT.shop, s.shopKat) || "?")}</b>${s.shopKatAlt && s.shopKatAlt !== s.shopKat ? ` (bisher ${esc(katName(ALT.shop, s.shopKatAlt) || "keine")})` : ""}</div>` : ""}
         ${s.rueckfrage ? `<div class="small" style="grid-column:1/-1;color:#4b2766">💬 ${esc(s.rueckfrage)}</div>` : ""}
         ${s.fehler ? `<div class="box err" style="grid-column:1/-1;margin:0">${esc(s.fehler)}</div>` : ""}
@@ -1365,7 +1378,7 @@ function altEditor(w, id, v) {
         <div><label class="f">Preis (€) <span class="vorher" style="text-transform:none">· bisher ${euro(o.preis)}</span></label><input type="text" data-k="preis" value="${String(n.preis ?? "").replace(".", ",")}"></div>
         <div></div>
       </div>
-      ${v.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(v.ki.preisBegruendung)}</div>` : ""}
+      ${v.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(v.ki.preisBegruendung)}</div>` : ""}${preisInfo(v.ki?.preisCheck)}
       ${v.ki?.vergleich?.length ? `<details><summary>Vergleichsangebote bei eBay (${v.ki.vergleich.length})</summary><div class="verg">${v.ki.vergleich.map(x => `<div><b>${euro(x.gesamt)}</b> <span class="mut">(${euro(x.preis)} + ${euro(x.versand)})</span> · ${esc(x.zustand || "")} · ${esc(x.titel)}</div>`).join("")}</div></details>` : ""}
       <label class="f">Shop-Kategorie ${o.shopKategorieId && n.shopKategorieId !== o.shopKategorieId ? `<span class="vorher" style="text-transform:none">· bisher ${esc(katName(ALT.shop, o.shopKategorieId) || "keine / Oberkategorie")}</span>` : ""}</label>
       <select data-k="shopKategorieId"><option value="">– keine –</option>${(SKATS[ALT.shop] || []).map(k => `<option value="${esc(k.id)}" ${k.id === (n.shopKategorieId || o.shopKategorieId) ? "selected" : ""}>${esc(k.pfad)}</option>`).join("")}</select>

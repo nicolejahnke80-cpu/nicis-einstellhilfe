@@ -146,7 +146,7 @@ export async function rest(path: string, opts: { token: string; method?: string;
 // ---------- Trading (XML) ----------
 const ARR = new Set([
   "Errors", "CustomCategory", "ChildCategory", "SupportedSellerProfile", "Item", "NameValueList", "Value",
-  "PictureURL", "Fee", "ErrorParameters",
+  "PictureURL", "Fee", "ErrorParameters", "OrderTransaction", "Transaction",
 ]);
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -360,6 +360,8 @@ export async function vergleichsAngebote(q: string) {
     const preis = Number(i.price?.value || 0);
     const versand = Number(i.shippingOptions?.[0]?.shippingCost?.value || 0);
     return {
+      itemId: String(i.legacyItemId || String(i.itemId || "").split("|")[1] || ""),
+      url: i.itemWebUrl || "",
       titel: i.title,
       preis,
       versand,
@@ -430,6 +432,38 @@ export async function aktiveAngebote(shop: Shop) {
     menge: Number(i.QuantityAvailable ?? i.Quantity ?? 1),
     sku: String(i.SKU || ""),
   }));
+}
+
+/** Eigene Verkäufe der letzten 60 Tage (Preis = Artikelpreis, Nici versendet kostenlos) */
+export async function eigeneVerkaeufeLaden(shop: Shop) {
+  const seite = (n: number) =>
+    trading(
+      shop,
+      "GetMyeBaySelling",
+      `<SoldList><Include>true</Include><DurationInDays>60</DurationInDays><Pagination><EntriesPerPage>200</EntriesPerPage><PageNumber>${n}</PageNumber></Pagination></SoldList><DetailLevel>ReturnAll</DetailLevel>`
+    ).then((r) => r.data.SoldList);
+  const erste = await seite(1);
+  const seiten = Math.min(Number(erste?.PaginationResult?.TotalNumberOfPages || 1), 10);
+  const rest = await Promise.all(Array.from({ length: seiten - 1 }, (_, i) => seite(i + 2)));
+  const out: any[] = [];
+  for (const l of [erste, ...rest]) {
+    for (const ot of l?.OrderTransactionArray?.OrderTransaction || []) {
+      const txs = ot.Transaction || ot.Order?.TransactionArray?.Transaction || [];
+      for (const t of txs) {
+        const menge = Number(t.QuantityPurchased || 1) || 1;
+        const preis = num(t.TransactionPrice) || num(t.Item?.SellingStatus?.CurrentPrice);
+        if (!preis) continue;
+        out.push({
+          itemId: String(t.Item?.ItemID || ""),
+          titel: String(t.Item?.Title || ""),
+          preis,
+          menge,
+          datum: String(t.CreatedDate || t.PaidTime || ot.Order?.CreatedTime || ""),
+        });
+      }
+    }
+  }
+  return out;
 }
 
 /** Traffic der letzten 30 Tage je Angebot (braucht die Analytics-Berechtigung) */

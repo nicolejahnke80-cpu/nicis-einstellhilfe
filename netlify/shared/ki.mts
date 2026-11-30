@@ -1,5 +1,6 @@
 import { db, getJSON, getSettings, imgKey, type Shop } from "./store.mts";
 import { kategorieVorschlaege, merkmaleFuer, vergleichsAngebote, zustaendeFuer } from "./ebay.mts";
+import { alleEigenenVerkaeufe, PREISREGEL, preisAmpel, preisDaten, preisText } from "./preise.mts";
 
 const MODELL = () => Netlify.env.get("KI_MODELL") || "claude-sonnet-5-5";
 const MAX_KI_BILDER = 8;
@@ -203,10 +204,12 @@ ${shopBlock("wonderland", s, dW)}`;
   const shop: Shop = draft.shopWunsch && draft.shopWunsch !== "auto" ? draft.shopWunsch : a.shop === "nicideen" ? "nicideen" : "wonderland";
 
   // --- eBay: Kategorien, Vergleich, Merkmale, Zustände ---
-  const [vorschlaege, vergleich] = await Promise.all([
+  const [vorschlaege, vergleich, eigeneAlle] = await Promise.all([
     kategorieVorschlaege(a.suchbegriff).catch(() => [] as any[]),
     vergleichsAngebote(a.suchbegriff).catch(() => [] as any[]),
+    alleEigenenVerkaeufe().catch(() => [] as any[]),
   ]);
+  const pd = preisDaten({ suchbegriff: a.suchbegriff, titel: a.titel, vergleich, eigene: eigeneAlle });
   const zaehler: Record<string, { n: number; name: string }> = {};
   for (const v of vergleich)
     for (const id of v.kategorieIds.slice(0, 1)) {
@@ -272,11 +275,13 @@ Antworte ausschließlich über das Werkzeug ebay_details (kein weiterer Text).
 
 Wähle die passendste eBay-Kategorie, den passenden Zustand (ID aus der Liste dieser Kategorie) und fülle die Merkmale dieser Kategorie aus (alle PFLICHT-Merkmale unbedingt; bei „nur Werte aus Liste“ exakt einen Listenwert; sonst sinnvolle Werte, unbekanntes weglassen).
 
-Preis: Die Verkäuferin bietet kostenlosen Versand an. Vergleiche daher mit den GESAMTpreisen (Preis + Versand) wirklich vergleichbarer Angebote (gleicher Artikel, ähnlicher Zustand). Ziel: zügig verkaufen, aber nicht verschenken – leicht unter dem mittleren vergleichbaren Gesamtpreis, auf ,99 oder ,95 / ,00 enden lassen. Wenn keine vergleichbaren Angebote dabei sind, schätze realistisch.
+${PREISREGEL}
 
 ${kandText}
 
-## Aktuelle Vergleichsangebote auf eBay.de (Sofort-Kaufen)
+${preisText(pd)}
+
+## Alle gefundenen eBay-Angebote (Sofort-Kaufen, ungefiltert – nur zur Orientierung)
 ${vergText || "(keine gefunden)"}`,
         },
       ],
@@ -285,6 +290,7 @@ ${vergText || "(keine gefunden)"}`,
   }
 
   const kat = top.find((k) => k.id === String(d?.kategorie_id)) || top[0];
+  const endPreis = Number(draft.preisWunsch) || Number(d?.preis) || Number(a.preis_idee) || 0;
   const daten: any = shop === "nicideen" ? dN : dW;
   const shopKatOk = blattKategorien(daten).some((k: any) => k.id === String(a.shop_kategorie_id));
 
@@ -302,7 +308,8 @@ ${vergText || "(keine gefunden)"}`,
     kategorien: top.map((k) => ({ id: k.id, pfad: k.pfad, aspekte: k.aspekte, zustaende: k.zustaende })),
     zustandId: d?.zustand_id ? String(d.zustand_id) : kat?.zustaende?.[0]?.id || "3000",
     merkmale: d?.merkmale || Object.fromEntries(Object.entries(a.merkmale || {}).map(([k, v]) => [k, [String(v)]])),
-    preis: Number(draft.preisWunsch) || Number(d?.preis) || Number(a.preis_idee) || 0,
+    preis: endPreis,
+    preisCheck: preisAmpel(pd, endPreis),
     ki: {
       artikel: a.artikel,
       suchbegriff: a.suchbegriff,
@@ -441,7 +448,12 @@ export async function altVorschlag(shop: Shop, o: any, stats: any, wunsch: strin
   const daten: any = await getJSON(`shopdaten/${shop}`);
   const cfg = s.shops[shop];
   const vorlage = cfg.vorlageHtml?.trim() || daten?.beispiele?.[0]?.html || STANDARD_VORLAGE[shop];
-  const vergleich = await vergleichsAngebote(suchbegriffAusTitel(o.titel)).catch(() => [] as any[]);
+  const suchbegriff = suchbegriffAusTitel(o.titel);
+  const [vergleich, eigeneAlle] = await Promise.all([
+    vergleichsAngebote(suchbegriff).catch(() => [] as any[]),
+    alleEigenenVerkaeufe().catch(() => [] as any[]),
+  ]);
+  const pd = preisDaten({ suchbegriff, titel: o.titel, vergleich: vergleich.filter((v: any) => v.itemId !== o.itemId), eigene: eigeneAlle, ohneItemId: o.itemId });
   const tageOnline = o.start ? Math.round((Date.now() - new Date(o.start).getTime()) / 864e5) : null;
 
   const bilder = (o.bilder || []).slice(0, 4).map((u: string) => ({ type: "image", source: { type: "url", url: u } }));
@@ -457,7 +469,8 @@ ${TITELREGELN}
 - Batterie-Entsorgungshinweis und „Nicht für Kinder unter 3 Jahren“ NICHT selbst in die Beschreibung schreiben (auch nicht aus alten Angeboten übernehmen) – die werden automatisch angehängt, wenn das Kreuzchen gesetzt ist.
 - Beschreibung: Übernimm die Vorlage des Shops 1:1 in Aufbau, HTML, CSS, Farben, Überschriften und festen Textbausteinen (z. B. Versand-, Rechts- oder Grußtexte, Hinweise). Fülle sie mit den Inhalten aus dem alten Angebot. Alle wichtigen Infos aus der alten Beschreibung behalten (Lieferumfang, Mängel, Funktion, Maße). Kein JavaScript, keine externen Bilder.
 - Ehrlich bleiben: Nichts behaupten, was nicht im alten Angebot steht, auf den Fotos zu sehen ist oder von Nicole kommt.
-- Preis: Nicole zahlt den Versand selbst. Vergleiche mit den GESAMTpreisen (Preis + Versand) wirklich vergleichbarer Angebote. Das Angebot ist schon ${tageOnline ?? "?"} Tage online${stats ? ` und hatte in den letzten 30 Tagen ${stats.impressionen} Impressionen und ${stats.aufrufe} Aufrufe` : ""}, ${o.beobachter} Beobachter. Wenn der Preis über vergleichbaren Angeboten liegt, moderat senken (auf ,99 / ,95 / ,00 enden). Wenn er schon passt, gleich lassen. Nicht verschenken.
+- ${PREISREGEL.replace(/\n/g, "\n  ")}
+- Das Angebot ist schon ${tageOnline ?? "?"} Tage online${stats ? ` und hatte in den letzten 30 Tagen ${stats.impressionen} Impressionen und ${stats.aufrufe} Aufrufe` : ""}, ${o.beobachter} Beobachter. Wenn der Preis über vergleichbaren Angeboten liegt, moderat senken (auf ,99 / ,95 / ,00 enden). Wenn er schon passt, gleich lassen. Nicht verschenken.
 ${wunsch ? `\n## Infos von Nicole – VERBINDLICH, haben Vorrang vor allem anderen
 ${wunsch}
 
@@ -484,8 +497,10 @@ ${shopKatListe(daten)}
 ${vorlage}
 </vorlage>
 
-## Aktuelle Vergleichsangebote auf eBay.de (Sofort-Kaufen)
-${vergleich.slice(0, 20).map((v: any) => `- ${v.gesamt.toFixed(2)} € gesamt (${v.preis.toFixed(2)} + ${v.versand.toFixed(2)} Versand) · ${v.zustand || "?"} · ${v.titel}`).join("\n") || "(keine gefunden)"}
+${preisText(pd)}
+
+## Alle gefundenen eBay-Angebote (ungefiltert, nur zur Orientierung; das eigene Angebot ist nicht dabei)
+${vergleich.filter((v: any) => v.itemId !== o.itemId).slice(0, 20).map((v: any) => `- ${v.gesamt.toFixed(2)} € gesamt (${v.preis.toFixed(2)} + ${v.versand.toFixed(2)} Versand) · ${v.zustand || "?"} · ${v.titel}`).join("\n") || "(keine gefunden)"}
 
 Antworte ausschließlich über das Werkzeug angebot_ueberarbeitet.`;
 
@@ -506,6 +521,7 @@ Antworte ausschließlich über das Werkzeug angebot_ueberarbeitet.`;
     zustandText: a.zustand_text ?? o.zustandText,
     beschreibung: a.beschreibung_html || o.beschreibung,
     preis: Number(a.preis) || o.preis,
+    preisCheck: preisAmpel(pd, Number(a.preis) || o.preis),
     preisBegruendung: a.preis_begruendung || "",
     aenderungen: a.aenderungen || "",
     rueckfrage: a.rueckfrage || "",

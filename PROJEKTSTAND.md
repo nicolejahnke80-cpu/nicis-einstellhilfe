@@ -55,3 +55,11 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - Entwurf-Details: „＋ Fotos hinzufügen“ – neue Fotos werden hochgeladen (PUT bild/:n/voll?dazu=1 erhöht die Anzahl) und direkt hinter das Titelbild sortiert.
 - 30.11.2026: „Neue Artikel“ zeigt den zuletzt angelegten Artikel oben (Reihenfolge beim Analysieren unverändert); „zusammenführen“ geht jetzt nach unten (↓).
 - 30.11.2026: „Neue Artikel“ werden im Browser (IndexedDB) gemerkt und überleben ein Neuladen.
+
+## 30.11.2026 – Preisfindung nur mit eBay-Daten (netlify/shared/preise.mts)
+- Eigene Verkäufe beider Shops: GetMyeBaySelling SoldList (60 Tage), gesammelt in Blob `verkauft/{shop}` (alle 12 Std. ergänzt → Historie wächst).
+- Vergleichsangebote gefiltert (defekt/Konvolut/Bundle … raus, Ähnlichkeit ≥ 60 %, Ausreißer Faktor 3) → Median + Spanne. Eigenes Angebot wird bei alten Angeboten ausgeschlossen.
+- KI-Prompt (neu + alt): PREISREGEL – eigene Verkäufe zuerst, sonst knapp unter Median.
+- Ampel `preisCheck` (grün/gelb/rot) mit Begründung, Beispielen und Link zur eBay-Produktrecherche (verkaufte Preise, 365 Tage). Anzeige in Entwürfen (Karte + Details) und alten Angeboten (Zeile + Editor).
+- GET /api/preischeck?q=…&preis=… zum Testen.
+- Offen: Antrag eBay Marketplace Insights API (verkaufte Preise aller Händler) – Text an Nici gegeben.

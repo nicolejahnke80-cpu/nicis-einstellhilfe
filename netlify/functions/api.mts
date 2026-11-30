@@ -3,12 +3,13 @@ import {
   SHOPS, checkAuth, db, draftKey, getDraft, getJSON, getSettings, imgKey, json, saveDraft, setJSON, sha, type Shop,
 } from "../shared/store.mts";
 import {
-  angebotAendern, angebotAnBeobachter, angebotBeenden, bildHochladen, consentUrl, exchangeCode, hasCreds, hatTrafficRecht,
+  vergleichsAngebote, angebotAendern, angebotAnBeobachter, angebotBeenden, bildHochladen, consentUrl, exchangeCode, hasCreds, hatTrafficRecht,
   kategorieVorschlaege, merkmaleFuer, sicherheitsLabels, syncShop, zustaendeFuer,
 } from "../shared/ebay.mts";
 import { einstellen, mitPflichthinweisen, sicherheitFuer, titelMitLager } from "../shared/einstellen.mts";
 import { itemKey, lagerAus, listeKey, standKey } from "../shared/alt.mts";
 import { fehlendeAngaben } from "../shared/ki.mts";
+import { alleEigenenVerkaeufe, preisAmpel, preisDaten } from "../shared/preise.mts";
 
 const isShop = (s: any): s is Shop => SHOPS.includes(s);
 /** „17“, „#17“, „# 17“ → „#17“ */
@@ -262,6 +263,14 @@ export default async (req: Request, context: Context) => {
     }
 
     // ---------- Alte Angebote bearbeiten ----------
+    // Preis prüfen (nur eBay-Daten): GET /preischeck?q=Suchbegriff&preis=19.99
+    if (m === "GET" && path === "/preischeck") {
+      const q = (url.searchParams.get("q") || "").slice(0, 100);
+      if (!q) return json({ fehler: "q fehlt" }, 400);
+      const [vergleich, eigene] = await Promise.all([vergleichsAngebote(q).catch(() => []), alleEigenenVerkaeufe()]);
+      const pd = preisDaten({ suchbegriff: q, titel: "", vergleich, eigene });
+      return json({ ...preisAmpel(pd, Number(url.searchParams.get("preis")) || pd.eigene.median || pd.angebote.median), verkaeufeGesamt: eigene.length });
+    }
     // eBay-Foto durchreichen (zum Zuschneiden im Browser): GET /alt-bild?u=...
     if (m === "GET" && path === "/alt-bild") {
       const u = url.searchParams.get("u") || "";
@@ -300,6 +309,7 @@ export default async (req: Request, context: Context) => {
             titel: v.neu?.titel || "", preis: v.neu?.preis ?? null, preisAlt: v.original?.preis ?? null,
             lager: v.lager || "", aenderungen: v.ki?.aenderungen || "", rueckfrage: v.ki?.rueckfrage || "",
             shopKat: v.neu?.shopKategorieId || "", shopKatAlt: v.original?.shopKategorieId || "",
+            preisCheck: v.ki?.preisCheck || null,
           };
         }));
         return json(out);

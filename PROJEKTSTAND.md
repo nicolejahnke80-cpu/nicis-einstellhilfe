@@ -77,3 +77,4 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - 30.11.2026: DISCREGEL – bei Discs nie „getestet/läuft/funktioniert/einwandfrei“ schreiben und nicht nach der Funktion fragen (Analyse, Anpassen, alte Angebote).
 - 30.11.2026: „Info für die KI“ + Anpassen kann jetzt auch den Preis ändern (ANPASSEN_TOOL.preis, z. B. „Preis 15 Euro“, „5 Euro runter“).
 - 30.11.2026: „Bereit“: „Bearbeiten ▾“ öffnet den vollen Editor (wie in Entwürfen) direkt in der Karte; Liste wird nicht neu gezeichnet, solange er offen ist.
+- 30.11.2026: Foto-Fenster (✂) kann jetzt auch drehen (↺/↻ 90°); Rahmen startet über das ganze Bild, damit reines Drehen nichts abschneidet. Gilt überall (neue Artikel, Entwürfe/Bereit, alte Angebote).

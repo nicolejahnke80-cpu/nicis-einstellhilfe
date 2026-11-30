@@ -344,7 +344,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--acc)
 
 <div id="crop" class="hidden">
   <div class="card">
-    <div class="row"><b>Foto zuschneiden</b><span class="sp"></span>
+    <div class="row"><b>Foto bearbeiten</b><button class="btn s" id="cropLinks" title="Nach links drehen">↺ Drehen</button><button class="btn s" id="cropRechts" title="Nach rechts drehen">↻ Drehen</button><span class="sp"></span>
       <div class="seg" id="cropRatio"><button data-r="0" class="on">Frei</button><button data-r="1">Quadrat</button><button data-r="1.3333">4:3</button></div>
     </div>
     <div class="cropwrap" id="cropWrap"><img id="cropImg" alt=""><div id="cropSel"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
@@ -466,12 +466,13 @@ function zuschneiden(src) {
     const zeig = () => { sel.style.left = s.x + "px"; sel.style.top = s.y + "px"; sel.style.width = s.w + "px"; sel.style.height = s.h + "px"; };
     const W = () => img.clientWidth, H = () => img.clientHeight;
     const start = () => {
-      const w = W(), h = H(); let bw = w * 0.9, bh = h * 0.9;
+      const w = W(), h = H(); let bw = w, bh = h;
       if (r) { if (bw / bh > r) bw = bh * r; else bh = bw / r; }
       s = { x: (w - bw) / 2, y: (h - bh) / 2, w: bw, h: bh }; zeig();
     };
+    const urls = [];
     const ende = ergebnis => {
-      box.classList.add("hidden"); img.removeAttribute("src");
+      box.classList.add("hidden"); img.removeAttribute("src"); urls.forEach(u => URL.revokeObjectURL(u));
       wrap.onpointerdown = null; window.onpointermove = null; window.onpointerup = null; document.onkeydown = null;
       fertig(ergebnis);
     };
@@ -506,6 +507,19 @@ function zuschneiden(src) {
     window.onpointerup = () => { drag = null; };
     document.onkeydown = e => { if (e.key === "Escape") ende(null); };
     $("#cropAbbr").onclick = () => ende(null);
+    // Drehen um 90°: Bild neu zeichnen, danach wie gewohnt zuschneiden
+    const drehe = grad => {
+      if (!img.naturalWidth) return;
+      const c = document.createElement("canvas");
+      c.width = img.naturalHeight; c.height = img.naturalWidth;
+      const g = c.getContext("2d");
+      g.translate(c.width / 2, c.height / 2); g.rotate(grad * Math.PI / 180);
+      g.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+      try { c.toBlob(b => { const u = URL.createObjectURL(b); urls.push(u); s = null; img.src = u; }, "image/jpeg", 0.95); }
+      catch { toast("Dieses Foto lässt sich leider nicht drehen."); }
+    };
+    $("#cropLinks").onclick = () => drehe(-90);
+    $("#cropRechts").onclick = () => drehe(90);
     $("#cropOk").onclick = () => {
       const f = img.naturalWidth / W();
       const sx = Math.round(s.x * f), sy = Math.round(s.y * f), sw = Math.round(s.w * f), sh = Math.round(s.h * f);
@@ -652,7 +666,7 @@ function renderNeu() {
           <span class="sp"></span>${a.status ? `<span class="chip acc">${a.status}</span>` : ""}
           ${ai > 0 && !a.status ? `<button class="btn s" data-merge="${ai}" title="Fotos zum Artikel darunter (davor angelegt) hinzufügen">↓ zusammenführen</button>` : ""}
           ${!a.status ? `<button class="btn s d" data-del="${ai}">Entfernen</button>` : ""}</div>
-        <div class="thumbs">${a.urls.map((u, fi) => `<div class="th ${fi === a.haupt ? "main" : ""}"><img src="${u}" loading="lazy" onerror="heicVorschau(this,${ai},${fi})"><button class="x" data-x="${ai}:${fi}">✕</button>${a.status ? "" : `<button class="cr" data-cr="${ai}:${fi}" title="Zuschneiden">✂</button>`}<button class="st" data-st="${ai}:${fi}">${fi === a.haupt ? "★ Titelbild" : "☆ Titelbild"}</button></div>`).join("")}</div>
+        <div class="thumbs">${a.urls.map((u, fi) => `<div class="th ${fi === a.haupt ? "main" : ""}"><img src="${u}" loading="lazy" onerror="heicVorschau(this,${ai},${fi})"><button class="x" data-x="${ai}:${fi}">✕</button>${a.status ? "" : `<button class="cr" data-cr="${ai}:${fi}" title="Zuschneiden / Drehen">✂</button>`}<button class="st" data-st="${ai}:${fi}">${fi === a.haupt ? "★ Titelbild" : "☆ Titelbild"}</button></div>`).join("")}</div>
       </div>
       <div>
         <label class="f" style="margin-top:0">Hinweis für die KI (optional)</label>
@@ -1040,7 +1054,7 @@ function oeffne(id) {
   w.innerHTML = `
   <div class="ed">
     <div>
-      <div class="bilder">${Array.from({ length: d.bilder }, (_, i) => `<div class="bw" data-crop="${i}" title="Zum Zuschneiden anklicken"><img src="${bildUrl(d, i)}" loading="lazy">${d.status === "eingestellt" || d.bilder < 2 ? "" : `<div class="k">${i ? `<button data-mv="${i}:-1" title="Nach vorne">◀</button>` : ""}${i < d.bilder - 1 ? `<button data-mv="${i}:1" title="Nach hinten">▶</button>` : ""}${i ? `<button data-mv="${i}:0" title="Als Titelbild">★</button>` : ""}</div>`}${i === 0 && d.bilder > 1 ? `<span class="tb">Titelbild</span>` : ""}<span class="tip">✂ zuschneiden</span></div>`).join("")}</div>
+      <div class="bilder">${Array.from({ length: d.bilder }, (_, i) => `<div class="bw" data-crop="${i}" title="Anklicken zum Zuschneiden oder Drehen"><img src="${bildUrl(d, i)}" loading="lazy">${d.status === "eingestellt" || d.bilder < 2 ? "" : `<div class="k">${i ? `<button data-mv="${i}:-1" title="Nach vorne">◀</button>` : ""}${i < d.bilder - 1 ? `<button data-mv="${i}:1" title="Nach hinten">▶</button>` : ""}${i ? `<button data-mv="${i}:0" title="Als Titelbild">★</button>` : ""}</div>`}${i === 0 && d.bilder > 1 ? `<span class="tb">Titelbild</span>` : ""}<span class="tip">✂ zuschneiden / drehen</span></div>`).join("")}</div>
       ${d.status === "eingestellt" ? "" : `<div class="row" style="margin-top:8px"><label class="btn s" style="cursor:pointer">＋ Fotos hinzufügen<input type="file" multiple accept="image/*,.heic,.heif" class="hidden" data-fotodazu></label><span class="small mut">kommen direkt hinter das Titelbild</span></div>`}
       <div class="box info"><b>KI:</b> ${esc(d.ki?.artikel || "")}<br>Sicherheit: <b>${esc(d.ki?.sicherheit || "–")}</b>${d.ki?.hinweise ? `<br>${esc(d.ki.hinweise)}` : ""}</div>
       <label class="f">Deine Infos / Änderungswunsch</label>
@@ -1500,7 +1514,7 @@ function altEditor(w, id, v) {
   const o = v.original, n = v.neu, item = (ALT.liste?.items || []).find(x => x.itemId === id) || {}, tr = item.traffic;
   const zeigeFotos = () => {
     $(".altfotos", w).innerHTML = n.bilder.map((u, i) => `<div class="af"><img src="${esc(u)}" loading="lazy" alt=""><div class="k">
-      <button data-f="crop" data-i="${i}" title="Zuschneiden">✂</button>${i ? `<button data-f="links" data-i="${i}" title="Nach vorne">◀</button>` : ""}${i < n.bilder.length - 1 ? `<button data-f="rechts" data-i="${i}" title="Nach hinten">▶</button>` : ""}${i ? `<button data-f="star" data-i="${i}" title="Als Titelbild">★</button>` : ""}${n.bilder.length > 1 ? `<button data-f="del" data-i="${i}" title="Foto entfernen">✕</button>` : ""}</div></div>`).join("");
+      <button data-f="crop" data-i="${i}" title="Zuschneiden / Drehen">✂</button>${i ? `<button data-f="links" data-i="${i}" title="Nach vorne">◀</button>` : ""}${i < n.bilder.length - 1 ? `<button data-f="rechts" data-i="${i}" title="Nach hinten">▶</button>` : ""}${i ? `<button data-f="star" data-i="${i}" title="Als Titelbild">★</button>` : ""}${n.bilder.length > 1 ? `<button data-f="del" data-i="${i}" title="Foto entfernen">✕</button>` : ""}</div></div>`).join("");
   };
   w.innerHTML = `
   <div class="ed alted">

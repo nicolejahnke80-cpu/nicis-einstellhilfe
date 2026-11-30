@@ -53,3 +53,4 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - HEIC-Fotos (iPhone) werden bei Bedarf mit heic2any (cdnjs) in JPG umgewandelt, auch für die Vorschau.
 - Bei Fehler wird der halbe Entwurf gelöscht; der Artikel bleibt unter „Neue Artikel“ für einen neuen Versuch.
 - Entwurf-Details: „＋ Fotos hinzufügen“ – neue Fotos werden hochgeladen (PUT bild/:n/voll?dazu=1 erhöht die Anzahl) und direkt hinter das Titelbild sortiert.
+- 30.11.2026: „Neue Artikel“ zeigt den zuletzt angelegten Artikel oben (Reihenfolge beim Analysieren unverändert); „zusammenführen“ geht jetzt nach unten (↓).

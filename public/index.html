@@ -557,7 +557,7 @@ function renderNeu() {
       <div>
         <div class="row" style="margin-bottom:10px"><b>Artikel ${ai + 1}</b>${ai === aktiv && !neuerFaellig && !a.status ? `<span class="chip acc">neue Fotos landen hier</span>` : ""}${a.name ? `<span class="chip">${esc(a.name)}</span>` : ""}<span class="mut small">${a.files.length} Foto${a.files.length > 1 ? "s" : ""}</span>
           <span class="sp"></span>${a.status ? `<span class="chip acc">${a.status}</span>` : ""}
-          ${ai > 0 && !a.status ? `<button class="btn s" data-merge="${ai}" title="Fotos zum Artikel darüber hinzufügen">↑ zusammenführen</button>` : ""}
+          ${ai > 0 && !a.status ? `<button class="btn s" data-merge="${ai}" title="Fotos zum Artikel darunter (davor angelegt) hinzufügen">↓ zusammenführen</button>` : ""}
           ${!a.status ? `<button class="btn s d" data-del="${ai}">Entfernen</button>` : ""}</div>
         <div class="thumbs">${a.urls.map((u, fi) => `<div class="th ${fi === a.haupt ? "main" : ""}"><img src="${u}" loading="lazy" onerror="heicVorschau(this,${ai},${fi})"><button class="x" data-x="${ai}:${fi}">✕</button>${a.status ? "" : `<button class="cr" data-cr="${ai}:${fi}" title="Zuschneiden">✂</button>`}<button class="st" data-st="${ai}:${fi}">${fi === a.haupt ? "★ Titelbild" : "☆ Titelbild"}</button></div>`).join("")}</div>
       </div>
@@ -573,7 +573,7 @@ function renderNeu() {
           <div><label class="f">Stückzahl</label><input type="number" min="1" max="999" data-f="menge" value="${a.menge || 1}"></div>
         </div>
       </div>
-    </div>`).join("");
+    </div>`).reverse().join(""); // neuester Artikel oben
   $("#neuAktion").classList.toggle("hidden", !neue.length);
   $("#naechsterZeile").classList.toggle("hidden", !neue.length || neuerFaellig);
   $("#dropInfo").textContent = !neue.length || neuerFaellig

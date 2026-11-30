@@ -60,11 +60,13 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 export async function eigeneVerkaeufe(shop: Shop) {
   const key = `verkauft/${shop}`;
   const alt: any = (await getJSON(key)) || { items: [], geladen: 0 };
-  if (Date.now() - (alt.geladen || 0) < 12 * 3600e3) return alt.items as any[];
+  const kaputt = (alt.items || []).some((i: any) => !i.titel);
+  alt.items = (alt.items || []).filter((i: any) => i.titel);
+  if (!kaputt && Date.now() - (alt.geladen || 0) < 12 * 3600e3) return alt.items as any[];
   try {
     const neu = await eigeneVerkaeufeLaden(shop);
     const map = new Map<string, any>();
-    for (const i of [...(alt.items || []), ...neu]) map.set(`${i.itemId}|${i.datum}|${i.preis}`, i);
+    for (const i of [...(alt.items || []), ...neu.filter((x: any) => x.titel)]) map.set(`${i.itemId}|${i.datum}|${i.preis}`, i);
     const items = [...map.values()].sort((a, b) => String(b.datum).localeCompare(String(a.datum))).slice(0, 5000);
     await setJSON(key, { geladen: Date.now(), items });
     return items;

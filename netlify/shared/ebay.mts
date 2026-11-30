@@ -450,12 +450,13 @@ export async function eigeneVerkaeufeLaden(shop: Shop) {
     for (const ot of l?.OrderTransactionArray?.OrderTransaction || []) {
       const txs = ot.Transaction || ot.Order?.TransactionArray?.Transaction || [];
       for (const t of txs) {
+        const it = Array.isArray(t.Item) ? t.Item[0] : t.Item;
         const menge = Number(t.QuantityPurchased || 1) || 1;
-        const preis = num(t.TransactionPrice) || num(t.Item?.SellingStatus?.CurrentPrice);
+        const preis = num(t.TransactionPrice) || num(it?.SellingStatus?.CurrentPrice);
         if (!preis) continue;
         out.push({
-          itemId: String(t.Item?.ItemID || ""),
-          titel: String(t.Item?.Title || ""),
+          itemId: String(it?.ItemID || ""),
+          titel: String(it?.Title || ""),
           preis,
           menge,
           datum: String(t.CreatedDate || t.PaidTime || ot.Order?.CreatedTime || ""),

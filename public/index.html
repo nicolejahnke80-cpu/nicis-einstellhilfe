@@ -79,6 +79,11 @@ textarea{resize:vertical;min-height:70px}
 
 /* Entwürfe */
 .dl{display:flex;flex-direction:column;gap:10px}
+.card.bereit{display:flex;align-items:center;gap:12px}
+.card.bereit .bz{display:flex;align-items:center;gap:12px;flex:1;cursor:pointer;min-width:0}
+.card.bereit .bz input{width:22px;height:22px;flex:none}
+.card.bereit .bz img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none;background:#eee}
+.card.bereit .t{font-weight:600}
 .dz{display:grid;grid-template-columns:76px 1fr auto;gap:14px;align-items:center;cursor:pointer}
 .dz img{width:76px;height:76px;border-radius:10px;object-fit:cover;background:#eee}
 .dz .t{font-weight:600}
@@ -191,6 +196,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--acc)
   <nav>
     <button data-tab="neu" class="on">Neue Artikel</button>
     <button data-tab="entw">Entwürfe<span class="n" id="nEntw">0</span></button>
+    <button data-tab="bereit">Bereit<span class="n" id="nBereit">0</span></button>
     <button data-tab="fertig">Eingestellt<span class="n" id="nFertig">0</span></button>
     <button data-tab="alt">Alte Angebote</button>
     <button data-tab="einst">Einstellungen</button>
@@ -221,11 +227,20 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--acc)
   <!-- ENTWÜRFE -->
   <section id="tab-entw" class="hidden">
     <div class="row" style="margin-bottom:14px">
-      <div><h2>Entwürfe</h2><div class="mut small">Titel und Preis direkt ändern · Infos für die KI unten eintippen + Enter · passt alles: „✓ Passt“ · am Ende „Abgehakte einstellen“.</div></div>
-      <div class="sp"></div>
-      <button class="btn g" id="alleEinstellen">Abgehakte einstellen</button>
+      <div><h2>Entwürfe</h2><div class="mut small">Hier arbeitet die KI. Titel und Preis prüfen · Infos für die KI eintippen + Enter · passt alles: „✓ Passt“ → der Artikel wandert nach „Bereit“.</div></div>
     </div>
     <div class="dl" id="entwListe"></div>
+  </section>
+
+  <!-- BEREIT ZUM EINSTELLEN -->
+  <section id="tab-bereit" class="hidden">
+    <div class="row" style="margin-bottom:14px">
+      <div><h2>Bereit zum Einstellen</h2><div class="mut small">Fertig geprüfte Artikel. Ankreuzen, was jetzt hoch soll, dann „Ausgewählte einstellen“. Mit „↩ Zurück“ kommt ein Artikel wieder in die Entwürfe.</div></div>
+      <div class="sp"></div>
+      <button class="btn" id="bereitAlle">Alle auswählen</button>
+      <button class="btn g" id="alleEinstellen">Ausgewählte einstellen</button>
+    </div>
+    <div class="dl" id="bereitListe"></div>
   </section>
 
   <!-- EINGESTELLT -->
@@ -392,7 +407,7 @@ $("#login").addEventListener("keydown", e => { if (e.key === "Enter") $("#loginB
 // ---------- Tabs ----------
 function tab(n) {
   $$("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === n));
-  ["neu", "entw", "fertig", "alt", "einst"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== n));
+  ["neu", "entw", "bereit", "fertig", "alt", "einst"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== n));
   if (n === "einst") renderEinst();
   if (n === "alt") ladeAlt();
 }
@@ -743,8 +758,11 @@ $("#neuStart").onclick = async () => {
 // ---------- Entwürfe ----------
 async function ladeDrafts() {
   try { DRAFTS = await api("/drafts"); } catch { return; }
-  const entw = DRAFTS.filter(d => d.status !== "eingestellt"), fertig = DRAFTS.filter(d => d.status === "eingestellt");
-  $("#nEntw").textContent = entw.length; $("#nFertig").textContent = fertig.length;
+  const istBereit = d => d.abgehakt && d.status === "fertig";
+  const entw = DRAFTS.filter(d => d.status !== "eingestellt" && !istBereit(d)), fertig = DRAFTS.filter(d => d.status === "eingestellt");
+  const bereit = DRAFTS.filter(istBereit);
+  $("#nEntw").textContent = entw.length; $("#nFertig").textContent = fertig.length; $("#nBereit").textContent = bereit.length;
+  renderBereit(bereit);
   const tippt = document.activeElement?.closest?.("#entwListe") && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if (!tippt) renderEntw(entw);
   renderFertig(fertig);
@@ -824,8 +842,6 @@ function renderEntw(list) {
       </div>
       <div class="edw"></div>
     </div>`).join("");
-  const n = list.filter(d => d.abgehakt && d.status === "fertig").length;
-  $("#alleEinstellen").textContent = n ? `Abgehakte einstellen (${n})` : "Abgehakte einstellen";
   if (OFFEN && list.find(d => d.id === OFFEN && d.status === "fertig")) {
     const card = L.querySelector(`[data-id="${OFFEN}"] .edw`);
     if (offen) card.replaceWith(offen.parentElement); else oeffne(OFFEN);
@@ -908,11 +924,12 @@ $("#entwListe").addEventListener("click", async e => {
     const card = e.target.closest("[data-id]"), id = card.dataset.id, d = DRAFTS.find(x => x.id === id);
     const neu = !d.abgehakt;
     if (neu && d.fehlt?.length) return toast("Erst ergänzen: " + d.fehlt.join(", "));
+    if (d.status !== "fertig") return toast("Die KI arbeitet noch an diesem Artikel.");
     d.abgehakt = neu; card.classList.toggle("ok", neu);
     e.target.textContent = neu ? "✓ Abgehakt" : "✓ Passt"; e.target.classList.toggle("g", neu);
     await api(`/drafts/${id}`, { method: "PUT", json: { abgehakt: neu } });
-    const n = DRAFTS.filter(x => x.abgehakt && x.status === "fertig").length;
-    $("#alleEinstellen").textContent = n ? `Abgehakte einstellen (${n})` : "Abgehakte einstellen";
+    if (neu) { if (OFFEN === id) OFFEN = null; toast("→ Liegt jetzt unter „Bereit“."); }
+    await ladeDrafts();
     return;
   }
   const o = e.target.closest("[data-open]"); if (!o) return;
@@ -1079,9 +1096,53 @@ function bindAktionen(w, d, speichern) {
   });
 }
 
+// ---------- Bereit zum Einstellen ----------
+const AUSWAHL = new Set();
+function renderBereit(list) {
+  const L = $("#bereitListe");
+  for (const id of [...AUSWAHL]) if (!list.find(d => d.id === id)) AUSWAHL.delete(id);
+  L.innerHTML = list.length ? list.map(d => `
+    <div class="card bereit ${AUSWAHL.has(d.id) ? "ok" : ""}" data-bid="${d.id}">
+      <label class="bz">
+        <input type="checkbox" data-wahl="${d.id}" ${AUSWAHL.has(d.id) ? "checked" : ""}>
+        <img src="${d.bilder ? bildUrl(d, 0) : ""}" loading="lazy">
+        <div><div class="t">${esc(d.titel)}</div>
+          <div class="small mut">${SHOPNAME[d.shop] || ""} · <b>${euro(d.preis)}</b>${d.lagerplatz ? " · Lager " + esc(d.lagerplatz) : ""}${(d.menge || 1) > 1 ? " · " + d.menge + " Stk." : ""} · ${d.bilder} Fotos${d.preisCheck ? " · " + (AMPEL[d.preisCheck.farbe] || "") : ""}</div>
+          ${d.fehler ? `<div class="box err" style="margin-top:6px">${esc(d.fehler)}</div>` : ""}
+          ${d.fehlt?.length ? `<div class="box warn" style="margin-top:6px;padding:6px 10px">Fehlt: ${d.fehlt.map(esc).join(", ")}</div>` : ""}
+        </div>
+      </label>
+      <button class="btn s" data-zurueck="${d.id}">↩ Zurück</button>
+    </div>`).join("") : `<div class="leer">Noch nichts bereit. In „Entwürfe“ bei fertigen Artikeln auf „✓ Passt“ klicken.</div>`;
+  zaehleAuswahl();
+}
+function zaehleAuswahl() {
+  const n = AUSWAHL.size;
+  $("#alleEinstellen").textContent = n ? `Ausgewählte einstellen (${n})` : "Ausgewählte einstellen";
+  $("#bereitAlle").textContent = n && n === $$("#bereitListe [data-wahl]").length ? "Keine auswählen" : "Alle auswählen";
+}
+$("#bereitListe").addEventListener("change", e => {
+  const id = e.target.dataset.wahl; if (!id) return;
+  e.target.checked ? AUSWAHL.add(id) : AUSWAHL.delete(id);
+  e.target.closest(".card").classList.toggle("ok", e.target.checked); zaehleAuswahl();
+});
+$("#bereitListe").addEventListener("click", async e => {
+  const id = e.target.dataset.zurueck; if (!id) return;
+  AUSWAHL.delete(id);
+  await api(`/drafts/${id}`, { method: "PUT", json: { abgehakt: false } });
+  toast("Wieder in den Entwürfen."); ladeDrafts();
+});
+$("#bereitAlle").onclick = () => {
+  const alle = $$("#bereitListe [data-wahl]").map(x => x.dataset.wahl);
+  const an = AUSWAHL.size !== alle.length;
+  AUSWAHL.clear(); if (an) alle.forEach(id => AUSWAHL.add(id));
+  renderBereit(DRAFTS.filter(d => d.abgehakt && d.status === "fertig"));
+};
 $("#alleEinstellen").onclick = async () => {
-  const bereit = DRAFTS.filter(d => d.status === "fertig" && d.abgehakt && !d.fehlt?.length);
-  if (!bereit.length) return toast("Noch nichts abgehakt – bei jedem fertigen Artikel auf „✓ Passt“ klicken.");
+  const bereit = DRAFTS.filter(d => d.status === "fertig" && d.abgehakt && AUSWAHL.has(d.id));
+  if (!bereit.length) return toast("Erst ankreuzen, welche Artikel hochgeladen werden sollen.");
+  const unvollst = bereit.filter(d => d.fehlt?.length);
+  if (unvollst.length) return toast(`Bei ${unvollst.length} Artikel fehlt noch etwas – mit „↩ Zurück“ in den Entwürfen ergänzen.`, 5000);
   if (!confirm(`${bereit.length} Artikel jetzt bei eBay einstellen?`)) return;
   const b = $("#alleEinstellen"); b.disabled = true; let ok = 0, err = 0;
   for (const d of bereit) {
@@ -1089,7 +1150,7 @@ $("#alleEinstellen").onclick = async () => {
     const r = await api(`/drafts/${d.id}/einstellen`, { method: "POST", json: { pruefen: false }, roh: true }).catch(() => ({ ok: false }));
     r.ok ? ok++ : err++;
   }
-  b.disabled = false; b.textContent = "Abgehakte einstellen";
+  b.disabled = false; zaehleAuswahl();
   toast(`${ok} eingestellt${err ? `, ${err} mit Fehler` : ""}.`, 4000);
   ladeDrafts();
 };

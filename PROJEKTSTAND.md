@@ -63,3 +63,7 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - Ampel `preisCheck` (grün/gelb/rot) mit Begründung, Beispielen und Link zur eBay-Produktrecherche (verkaufte Preise, 365 Tage). Anzeige in Entwürfen (Karte + Details) und alten Angeboten (Zeile + Editor).
 - GET /api/preischeck?q=…&preis=… zum Testen.
 - Offen: Antrag eBay Marketplace Insights API (verkaufte Preise aller Händler) – Text an Nici gegeben.
+
+## 30.11.2026 – Reiter „Bereit“
+- Entwürfe = KI-Arbeitsbereich. „✓ Passt“ verschiebt den Artikel nach „Bereit“ (abgehakt && status fertig).
+- „Bereit“: ankreuzen (nur im Browser, Set AUSWAHL), „Alle auswählen“, „Ausgewählte einstellen“, „↩ Zurück“ setzt abgehakt=false. eBay-Fehler bleiben am Artikel sichtbar.

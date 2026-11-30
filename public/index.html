@@ -219,6 +219,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--acc)
     <div class="neu-liste" id="neuListe"></div>
     <div class="row hidden" id="neuAktion" style="margin-top:16px;justify-content:flex-end">
       <span class="mut small" id="neuInfo"></span>
+      <label class="small" style="display:flex;align-items:center;gap:6px;margin-right:auto;cursor:pointer"><input type="checkbox" id="autoKi" checked> KI startet automatisch, sobald der nächste Artikel dran ist</label>
       <button class="btn d" id="neuLeeren">Alle verwerfen</button>
       <button class="btn p" id="neuStart">Analysieren</button>
     </div>
@@ -519,6 +520,7 @@ function neuerArtikel(files, name = "") {
   if (!files.length) return;
   neue.push({ id: Math.random().toString(36).slice(2), name, files, haupt: 0, hinweis: "", shopWunsch: "auto", preisWunsch: "", lagerplatz: "", menge: 1, urls: files.map(f => URL.createObjectURL(f)) });
   aktiv = neue.length - 1; neuerFaellig = false;
+  neue.forEach(x => x.geaendert ||= Date.now());
 }
 function fotosDazu(files, idx) {
   const a = neue[idx]; if (!a || a.status) return neuerArtikel(files);
@@ -528,7 +530,7 @@ function fotosDazu(files, idx) {
     if (da.has(f.name + "|" + f.size)) continue;
     a.files.push(f); a.urls.push(URL.createObjectURL(f));
   }
-  aktiv = idx; neuerFaellig = false;
+  aktiv = idx; neuerFaellig = false; a.geaendert = Date.now();
 }
 function fotosAufnehmen(files) {
   if (neuerFaellig || aktiv < 0 || !neue[aktiv] || neue[aktiv].status) neuerArtikel(files);
@@ -548,7 +550,7 @@ async function dropDateien(e) {
 const drop = $("#drop");
 drop.onclick = () => $("#fileIn").click();
 $("#fileIn").onchange = e => { fotosAufnehmen([...e.target.files]); e.target.value = ""; renderNeu(); };
-$("#naechster").onclick = () => { neuerFaellig = true; aktiv = -1; renderNeu(); toast("Die nächsten Fotos kommen in einen neuen Artikel."); };
+$("#naechster").onclick = () => { if (neue[aktiv]) neue[aktiv].geaendert = Date.now(); neuerFaellig = true; aktiv = -1; renderNeu(); toast("Die nächsten Fotos kommen in einen neuen Artikel."); };
 ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop", async e => {
@@ -585,17 +587,24 @@ async function ladeNeue() {
     const db = await NEU_DB();
     const daten = await new Promise(ok => { const r = db.transaction("neu").objectStore("neu").get("liste"); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]); });
     if (!daten.length || neue.length) return;
-    neue = daten.filter(a => a.files?.length).map(a => ({ ...a, urls: a.files.map(f => URL.createObjectURL(f)) }));
+    neue = daten.filter(a => a.files?.length).map(a => ({ ...a, geaendert: Date.now(), urls: a.files.map(f => URL.createObjectURL(f)) }));
     aktiv = neue.length - 1; neuerFaellig = true; renderNeu();
   } catch {}
 }
 function renderNeu() {
   merkeNeue();
   const L = $("#neuListe");
+  // Fokus merken (z. B. beim Tippen des Lagerplatzes), damit das Neuzeichnen nicht stört
+  const ae = document.activeElement, fk = ae?.closest?.("#neuListe .neu") && ae.dataset.f ? { nid: ae.closest(".neu").dataset.nid, f: ae.dataset.f, s: ae.selectionStart, e: ae.selectionEnd } : null;
+  queueMicrotask(() => {
+    if (!fk) return;
+    const el = L.querySelector(`.neu[data-nid="${fk.nid}"] [data-f="${fk.f}"]`);
+    if (el && document.activeElement !== el) { el.focus(); try { el.setSelectionRange(fk.s, fk.e); } catch {} }
+  });
   L.innerHTML = neue.map((a, ai) => `
-    <div class="card neu ${ai === aktiv && !neuerFaellig ? "aktiv" : ""}" data-i="${ai}">
+    <div class="card neu ${ai === aktiv && !neuerFaellig ? "aktiv" : ""}" data-i="${ai}" data-nid="${a.id}">
       <div>
-        <div class="row" style="margin-bottom:10px"><b>Artikel ${ai + 1}</b>${ai === aktiv && !neuerFaellig && !a.status ? `<span class="chip acc">neue Fotos landen hier</span>` : ""}${a.name ? `<span class="chip">${esc(a.name)}</span>` : ""}<span class="mut small">${a.files.length} Foto${a.files.length > 1 ? "s" : ""}</span>
+        <div class="row" style="margin-bottom:10px"><b>Artikel ${ai + 1}</b>${ai === aktiv && !neuerFaellig && !a.status ? `<span class="chip acc">neue Fotos landen hier</span>` : ""}${a.name ? `<span class="chip">${esc(a.name)}</span>` : ""}<span class="mut small">${a.files.length} Foto${a.files.length > 1 ? "s" : ""}</span><span class="small" style="color:var(--acc)" data-auto></span>
           <span class="sp"></span>${a.status ? `<span class="chip acc">${a.status}</span>` : ""}
           ${ai > 0 && !a.status ? `<button class="btn s" data-merge="${ai}" title="Fotos zum Artikel darunter (davor angelegt) hinzufügen">↓ zusammenführen</button>` : ""}
           ${!a.status ? `<button class="btn s d" data-del="${ai}">Entfernen</button>` : ""}</div>
@@ -622,13 +631,15 @@ function renderNeu() {
   $("#neuInfo").textContent = `${neue.length} Artikel · ${neue.reduce((n, a) => n + a.files.length, 0)} Fotos`;
   $("#neuStart").textContent = neue.length > 1 ? `Alle ${neue.length} Artikel analysieren` : "Artikel analysieren";
 }
-$("#neuListe").addEventListener("input", () => merkeNeue());
+$("#neuListe").addEventListener("input", e => { merkeNeue(); const c = e.target.closest(".neu"); if (c) angefasst(+c.dataset.i); });
 $("#neuListe").addEventListener("input", e => {
   const c = e.target.closest(".neu"); if (!c || !e.target.dataset.f) return;
   neue[c.dataset.i][e.target.dataset.f] = e.target.value;
 });
 $("#neuListe").addEventListener("click", e => {
   const t = e.target;
+  const kc = t.closest(".neu"); if (kc) angefasst(+kc.dataset.i);
+  if (t.dataset.merge) angefasst(+t.dataset.merge - 1);
   if (t.dataset.del) { neue.splice(+t.dataset.del, 1); if (aktiv >= neue.length) aktiv = neue.length - 1; if (!neue.length) neuerFaellig = true; renderNeu(); }
   else if (t.dataset.merge) { const i = +t.dataset.merge, a = neue[i], b = neue[i - 1]; b.files.push(...a.files); b.urls.push(...a.urls); b.files = b.files.slice(0, 24); b.urls = b.urls.slice(0, 24); neue.splice(i, 1); renderNeu(); }
   else if (t.dataset.x) { const [ai, fi] = t.dataset.x.split(":").map(Number), a = neue[ai]; a.files.splice(fi, 1); a.urls.splice(fi, 1); if (a.haupt >= a.files.length) a.haupt = 0; if (!a.files.length) neue.splice(ai, 1); renderNeu(); }
@@ -701,59 +712,85 @@ function skaliere(img, max, q, min = 0) {
   return new Promise(ok => c.toBlob(ok, "image/jpeg", q));
 }
 
+// Einen Artikel hochladen und an die KI geben
+async function artikelStarten(a) {
+  if (a.status) return;
+  let d = null;
+  try {
+    const files = [a.files[a.haupt], ...a.files.filter((_, i) => i !== a.haupt)];
+    a.status = "lädt Fotos hoch …"; renderNeu();
+    d = await api("/drafts", { method: "POST", json: { bilder: files.length, name: a.name, hinweis: a.hinweis, shopWunsch: a.shopWunsch, preisWunsch: a.preisWunsch, lagerplatz: a.lagerplatz, menge: a.menge } });
+    // Fotos der Reihe nach lesen (Titelbild bleibt vorne); nicht lesbare Fotos werden übersprungen
+    const kaputt = [];
+    let fertig = 0, pos = 0;
+    const gelesen = new Map();
+    const w = async () => {
+      while (pos < files.length) {
+        const fi = pos++;
+        try {
+          const img = await bildLesen(files[fi]);
+          gelesen.set(fi, await Promise.all([skaliere(img, 1600, 0.88, 1000), skaliere(img, 1092, 0.8)]));
+        } catch { kaputt.push(files[fi].name || `Foto ${fi + 1}`); gelesen.set(fi, null); }
+      }
+    };
+    await Promise.all([w(), w(), w()]);
+    const fertigeBilder = files.map((_, fi) => gelesen.get(fi)).filter(Boolean);
+    if (!fertigeBilder.length) { await api(`/drafts/${d.id}`, { method: "DELETE" }).catch(() => {}); throw new Error("Die Fotos lassen sich nicht lesen – bitte als JPG speichern."); }
+    pos = 0;
+    const hoch = async () => {
+      while (pos < fertigeBilder.length) {
+        const i = pos++;
+        const [voll, ki] = fertigeBilder[i];
+        await api(`/drafts/${d.id}/bild/${i}/voll`, { method: "PUT", body: voll, headers: { "content-type": "image/jpeg" } });
+        await api(`/drafts/${d.id}/bild/${i}/ki`, { method: "PUT", body: ki, headers: { "content-type": "image/jpeg" } });
+        a.status = `lädt Fotos hoch … ${++fertig}/${fertigeBilder.length}`; renderNeu();
+      }
+    };
+    await Promise.all([hoch(), hoch(), hoch()]);
+    if (fertigeBilder.length < files.length) {
+      await api(`/drafts/${d.id}`, { method: "PUT", json: { bilder: fertigeBilder.length } });
+      toast(`${kaputt.length} Foto${kaputt.length > 1 ? "s" : ""} ließ${kaputt.length > 1 ? "en" : ""} sich nicht lesen und wurde${kaputt.length > 1 ? "n" : ""} weggelassen: ${kaputt.join(", ")}`, 9000);
+    }
+    await fetch("/api/analyse", { method: "POST", headers: { "x-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ id: d.id }) });
+    const ix = neue.indexOf(a);
+    if (ix >= 0) { neue.splice(ix, 1); if (ix < aktiv) aktiv--; else if (ix === aktiv) { aktiv = -1; neuerFaellig = true; } }
+    renderNeu();
+  } catch (e) {
+    // halben Entwurf wieder wegräumen, Artikel bleibt hier zum neuen Versuch
+    if (d?.id) await api(`/drafts/${d.id}`, { method: "DELETE" }).catch(() => {});
+    a.status = ""; a.autoFehler = true; renderNeu(); toast("Fehler bei Artikel: " + e.message + " – bitte noch mal auf Analysieren klicken.", 9000);
+  }
+}
 $("#neuStart").onclick = async () => {
   const btn = $("#neuStart"); btn.disabled = true; aktiv = -1; neuerFaellig = true;
-  const liste = [...neue];
-  for (const a of liste) {
-    let d = null;
-    try {
-      const files = [a.files[a.haupt], ...a.files.filter((_, i) => i !== a.haupt)];
-      a.status = "lädt Fotos hoch …"; renderNeu();
-      d = await api("/drafts", { method: "POST", json: { bilder: files.length, name: a.name, hinweis: a.hinweis, shopWunsch: a.shopWunsch, preisWunsch: a.preisWunsch, lagerplatz: a.lagerplatz, menge: a.menge } });
-      // Fotos der Reihe nach lesen (Titelbild bleibt vorne); nicht lesbare Fotos werden übersprungen
-      const kaputt = [];
-      let fertig = 0, pos = 0;
-      const gelesen = new Map();
-      const w = async () => {
-        while (pos < files.length) {
-          const fi = pos++;
-          try {
-            const img = await bildLesen(files[fi]);
-            gelesen.set(fi, await Promise.all([skaliere(img, 1600, 0.88, 1000), skaliere(img, 1092, 0.8)]));
-          } catch { kaputt.push(files[fi].name || `Foto ${fi + 1}`); gelesen.set(fi, null); }
-        }
-      };
-      await Promise.all([w(), w(), w()]);
-      const fertigeBilder = files.map((_, fi) => gelesen.get(fi)).filter(Boolean);
-      if (!fertigeBilder.length) { await api(`/drafts/${d.id}`, { method: "DELETE" }).catch(() => {}); throw new Error("Die Fotos lassen sich nicht lesen – bitte als JPG speichern."); }
-      pos = 0;
-      const hoch = async () => {
-        while (pos < fertigeBilder.length) {
-          const i = pos++;
-          const [voll, ki] = fertigeBilder[i];
-          await api(`/drafts/${d.id}/bild/${i}/voll`, { method: "PUT", body: voll, headers: { "content-type": "image/jpeg" } });
-          await api(`/drafts/${d.id}/bild/${i}/ki`, { method: "PUT", body: ki, headers: { "content-type": "image/jpeg" } });
-          a.status = `lädt Fotos hoch … ${++fertig}/${fertigeBilder.length}`; renderNeu();
-        }
-      };
-      await Promise.all([hoch(), hoch(), hoch()]);
-      if (fertigeBilder.length < files.length) {
-        await api(`/drafts/${d.id}`, { method: "PUT", json: { bilder: fertigeBilder.length } });
-        toast(`${kaputt.length} Foto${kaputt.length > 1 ? "s" : ""} ließ${kaputt.length > 1 ? "en" : ""} sich nicht lesen und wurde${kaputt.length > 1 ? "n" : ""} weggelassen: ${kaputt.join(", ")}`, 9000);
-      }
-      await fetch("/api/analyse", { method: "POST", headers: { "x-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ id: d.id }) });
-      neue.splice(neue.indexOf(a), 1); renderNeu();
-    } catch (e) {
-      // halben Entwurf wieder wegräumen, Artikel bleibt hier zum neuen Versuch
-      if (d?.id) await api(`/drafts/${d.id}`, { method: "DELETE" }).catch(() => {});
-      a.status = ""; renderNeu(); toast("Fehler bei Artikel: " + e.message + " – bitte noch mal auf Analysieren klicken.", 9000);
-    }
-  }
+  for (const a of [...neue]) await artikelStarten(a);
   btn.disabled = false;
   toast("Läuft! Die KI arbeitet jetzt im Hintergrund – du kannst weitermachen.");
   await ladeDrafts();
   if (!neue.length) tab("entw");
 };
+
+// Automatisch: Artikel, in die keine Fotos mehr kommen, nach kurzer Pause an die KI geben
+const AUTO_MS = 15000;
+let AUTO = true;
+try { AUTO = localStorage.getItem("autoKi") !== "0"; } catch {}
+$("#autoKi").checked = AUTO;
+$("#autoKi").onchange = e => { AUTO = e.target.checked; try { localStorage.setItem("autoKi", AUTO ? "1" : "0"); } catch {} ; neue.forEach(a => a.geaendert = Date.now()); };
+const angefasst = ai => { if (neue[ai]) neue[ai].geaendert = Date.now(); };
+setInterval(() => {
+  const jetzt = Date.now();
+  neue.forEach((a, ai) => {
+    const el = document.querySelector(`#neuListe .neu[data-i="${ai}"] [data-auto]`);
+    const empfaengt = ai === aktiv && !neuerFaellig;
+    if (!AUTO || a.status || a.autoFehler || empfaengt || $("#neuStart").disabled) { if (el) el.textContent = ""; return; }
+    if (document.activeElement?.closest?.(`.neu[data-i="${ai}"]`) || $("#crop") && !$("#crop").classList.contains("hidden")) a.geaendert = jetzt;
+    a.geaendert ||= jetzt;
+    const rest = Math.ceil((AUTO_MS - (jetzt - a.geaendert)) / 1000);
+    if (rest > 0) { if (el) el.textContent = `⏳ KI startet in ${rest} s`; return; }
+    if (el) el.textContent = "";
+    artikelStarten(a).then(ladeDrafts);
+  });
+}, 1000);
 
 // ---------- Entwürfe ----------
 async function ladeDrafts() {

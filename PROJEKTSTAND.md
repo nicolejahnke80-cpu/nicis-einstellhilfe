@@ -67,3 +67,7 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 ## 30.11.2026 – Reiter „Bereit“
 - Entwürfe = KI-Arbeitsbereich. „✓ Passt“ verschiebt den Artikel nach „Bereit“ (abgehakt && status fertig).
 - „Bereit“: ankreuzen (nur im Browser, Set AUSWAHL), „Alle auswählen“, „Ausgewählte einstellen“, „↩ Zurück“ setzt abgehakt=false. eBay-Fehler bleiben am Artikel sichtbar.
+
+## 30.11.2026 – KI startet automatisch
+- „Neue Artikel“: Artikel, in die keine Fotos mehr kommen (nicht der aktive), werden nach 15 s ohne Änderung automatisch hochgeladen und analysiert (artikelStarten). Abschaltbar per Kästchen (localStorage autoKi). Tippen/Klicken in der Karte setzt den Zähler zurück; nach Fehler kein Auto-Neuversuch.
+- renderNeu behält den Fokus (z. B. beim Lagerplatz-Tippen).

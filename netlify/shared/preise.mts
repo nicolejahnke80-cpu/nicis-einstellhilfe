@@ -18,10 +18,14 @@ export function woerter(t: string) {
     ...new Set(
       String(t || "")
         .toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/ß/g, "ss")
         .replace(/[^\p{L}\p{N}\s-]/gu, " ")
         .split(/[\s-]+/)
         .filter((w) => w.length >= 3 || /\d/.test(w))
         .filter((w) => !STOP.has(w))
+        // einfache Grundform: „karten“ → „karte“, „spiele“ → „spiel“
+        .map((w) => (/\d/.test(w) || w.length < 6 ? w : w.replace(/(en|er|e|n|s)$/, "")))
     ),
   ];
 }

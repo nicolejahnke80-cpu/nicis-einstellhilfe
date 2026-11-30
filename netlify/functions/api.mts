@@ -269,7 +269,7 @@ export default async (req: Request, context: Context) => {
       if (!q) return json({ fehler: "q fehlt" }, 400);
       const [vergleich, eigene] = await Promise.all([vergleichsAngebote(q).catch(() => []), alleEigenenVerkaeufe()]);
       const pd = preisDaten({ suchbegriff: q, titel: "", vergleich, eigene });
-      return json({ ...preisAmpel(pd, Number(url.searchParams.get("preis")) || pd.eigene.median || pd.angebote.median), verkaeufeGesamt: eigene.length });
+      return json({ ...preisAmpel(pd, Number(url.searchParams.get("preis")) || pd.eigene.median || pd.angebote.median), verkaeufeGesamt: eigene.length, ...(url.searchParams.get("debug") ? { probe: eigene.slice(0, 5) } : {}) });
     }
     // eBay-Foto durchreichen (zum Zuschneiden im Browser): GET /alt-bild?u=...
     if (m === "GET" && path === "/alt-bild") {

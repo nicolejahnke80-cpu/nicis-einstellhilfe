@@ -11,7 +11,7 @@ import { eigeneVerkaeufeLaden } from "./ebay.mts";
 const STOP = new Set([
   "und", "mit", "für", "der", "die", "das", "den", "dem", "ein", "eine", "von", "zum", "zur", "aus", "auf", "neu", "neuwertig",
   "gebraucht", "top", "zustand", "sehr", "gut", "ovp", "original", "inkl", "set", "stück", "the", "and", "for", "with", "rar",
-  "selten", "vintage", "retro", "sammler", "konvolut",
+  "selten", "vintage", "retro", "sammler", "konvolut", "fur", "stuck",
 ]);
 export function woerter(t: string) {
   return [

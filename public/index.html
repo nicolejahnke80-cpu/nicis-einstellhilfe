@@ -957,7 +957,7 @@ function pruefKarte(d) {
           ${d.ki?.hinweise ? `<div class="frage">💬 ${esc(d.ki.hinweise)}</div>` : ""}
           ${d.fehler ? `<div class="box err">${esc(d.fehler)}</div>` : ""}
           ${d.fehlt?.length ? `<div class="box warn" style="padding:6px 10px">Fehlt: ${d.fehlt.map(esc).join(", ")}</div>` : ""}
-          <div class="zeile"><input type="text" data-q="wunsch" placeholder="Info für die KI, z. B. „getestet, läuft, ohne OVP“ – dann Enter" style="flex:1"><button type="button" class="mic" data-mic title="Sprechen statt tippen">🎤</button><button class="btn s" data-qa="anpassen">✎ Anpassen</button></div>
+          <div class="zeile"><input type="text" data-q="wunsch" placeholder="Info für die KI, z. B. „getestet, läuft“ oder „Preis 15 Euro“ – dann Enter" style="flex:1"><button type="button" class="mic" data-mic title="Sprechen statt tippen">🎤</button><button class="btn s" data-qa="anpassen">✎ Anpassen</button></div>
         </div>
         <div class="rechts">
           ${statusChip(d)}

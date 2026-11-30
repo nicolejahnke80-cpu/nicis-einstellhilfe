@@ -335,6 +335,7 @@ const ANPASSEN_TOOL: any = {
       zustand_text: { type: "string", description: "Zustandsbeschreibung (max. 1000 Zeichen)." },
       beschreibung_html: { type: "string", description: "Komplette Beschreibung als HTML – Aufbau, Design, Farben und feste Textbausteine exakt beibehalten." },
       merkmale: { type: "object", description: "Nur Merkmale, die sich durch die neuen Infos ändern (Name → Wert). Sonst leer.", additionalProperties: { type: "string" } },
+      preis: { type: "number", description: "Neuer Preis in Euro – NUR angeben, wenn Nicole einen Preis nennt oder ändern will (z. B. „Preis 15 Euro“, „5 Euro runter“, „auf 19,99“). Sonst weglassen." },
     },
     required: ["titel", "zustand_text", "beschreibung_html"],
   },
@@ -365,6 +366,7 @@ ${wunsch}
 
 Artikel: ${d.ki?.artikel || ""}
 Aktueller Titel: ${d.titel}
+Aktueller Preis: ${d.preis} € (nur ändern, wenn Nicole es sagt; „X Euro runter/rauf“ vom aktuellen Preis rechnen)
 Aktuelle Zustandsbeschreibung: ${d.zustandText || ""}
 Aktuelle Merkmale: ${JSON.stringify(d.merkmale || {})}
 
@@ -382,6 +384,7 @@ Antworte ausschließlich über das Werkzeug angebot_anpassen.`,
     zustandText: a.zustand_text || d.zustandText,
     beschreibung: a.beschreibung_html || d.beschreibung,
     merkmale,
+    ...(Number(a.preis) > 0 ? { preis: Math.round(Number(a.preis) * 100) / 100 } : {}),
   };
 }
 

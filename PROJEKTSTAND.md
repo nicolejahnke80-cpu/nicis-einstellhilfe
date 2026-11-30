@@ -54,3 +54,4 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - Bei Fehler wird der halbe Entwurf gelöscht; der Artikel bleibt unter „Neue Artikel“ für einen neuen Versuch.
 - Entwurf-Details: „＋ Fotos hinzufügen“ – neue Fotos werden hochgeladen (PUT bild/:n/voll?dazu=1 erhöht die Anzahl) und direkt hinter das Titelbild sortiert.
 - 30.11.2026: „Neue Artikel“ zeigt den zuletzt angelegten Artikel oben (Reihenfolge beim Analysieren unverändert); „zusammenführen“ geht jetzt nach unten (↓).
+- 30.11.2026: „Neue Artikel“ werden im Browser (IndexedDB) gemerkt und überleben ein Neuladen.

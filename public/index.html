@@ -550,7 +550,29 @@ liste.addEventListener("drop", async e => {
   renderNeu();
 });
 
+// „Neue Artikel“ im Browser merken (IndexedDB), damit sie ein Neuladen überleben
+const NEU_DB = () => new Promise((ok, no) => { const r = indexedDB.open("einstellhilfe", 1); r.onupgradeneeded = () => r.result.createObjectStore("neu"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+let merkT = null;
+function merkeNeue() {
+  clearTimeout(merkT);
+  merkT = setTimeout(async () => {
+    try {
+      const daten = neue.filter(a => !a.status).map(({ id, name, files, haupt, hinweis, shopWunsch, preisWunsch, lagerplatz, menge }) => ({ id, name, files, haupt, hinweis, shopWunsch, preisWunsch, lagerplatz, menge }));
+      const db = await NEU_DB(); db.transaction("neu", "readwrite").objectStore("neu").put(daten, "liste");
+    } catch {}
+  }, 500);
+}
+async function ladeNeue() {
+  try {
+    const db = await NEU_DB();
+    const daten = await new Promise(ok => { const r = db.transaction("neu").objectStore("neu").get("liste"); r.onsuccess = () => ok(r.result || []); r.onerror = () => ok([]); });
+    if (!daten.length || neue.length) return;
+    neue = daten.filter(a => a.files?.length).map(a => ({ ...a, urls: a.files.map(f => URL.createObjectURL(f)) }));
+    aktiv = neue.length - 1; neuerFaellig = true; renderNeu();
+  } catch {}
+}
 function renderNeu() {
+  merkeNeue();
   const L = $("#neuListe");
   L.innerHTML = neue.map((a, ai) => `
     <div class="card neu ${ai === aktiv && !neuerFaellig ? "aktiv" : ""}" data-i="${ai}">
@@ -582,6 +604,7 @@ function renderNeu() {
   $("#neuInfo").textContent = `${neue.length} Artikel · ${neue.reduce((n, a) => n + a.files.length, 0)} Fotos`;
   $("#neuStart").textContent = neue.length > 1 ? `Alle ${neue.length} Artikel analysieren` : "Artikel analysieren";
 }
+$("#neuListe").addEventListener("input", () => merkeNeue());
 $("#neuListe").addEventListener("input", e => {
   const c = e.target.closest(".neu"); if (!c || !e.target.dataset.f) return;
   neue[c.dataset.i][e.target.dataset.f] = e.target.value;
@@ -603,6 +626,7 @@ $("#neuListe").addEventListener("click", e => {
   else if (t.closest(".seg") && t.dataset.v) { neue[+t.closest(".seg").dataset.seg].shopWunsch = t.dataset.v; renderNeu(); }
   else if (t.closest(".neu") && !t.closest("textarea,input,button")) { const i = +t.closest(".neu").dataset.i; if (!neue[i].status && (aktiv !== i || neuerFaellig)) { aktiv = i; neuerFaellig = false; renderNeu(); } }
 });
+ladeNeue();
 $("#neuLeeren").onclick = () => { if (confirm("Alle noch nicht analysierten Artikel verwerfen?")) { neue = []; aktiv = -1; neuerFaellig = true; renderNeu(); } };
 
 function ladeBild(file) {

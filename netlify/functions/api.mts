@@ -21,7 +21,7 @@ const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 const EDITIERBAR = [
   "shop", "titel", "preis", "kategorieId", "shopKategorieId", "zustandId", "zustandText", "merkmale", "ean",
-  "beschreibung", "hinweis", "shopWunsch", "preisWunsch", "kategorien", "status", "abgehakt", "lagerplatz", "menge", "batterie", "u3",
+  "beschreibung", "hinweis", "shopWunsch", "preisWunsch", "kategorien", "status", "abgehakt", "lagerplatz", "menge", "batterie", "u3", "kartenzustand",
 ];
 
 function seite(titel: string, text: string) {

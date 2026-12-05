@@ -84,3 +84,7 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - Fix 1 (Browser): oeffne() ersetzt das Editor-Element durch ein frisches (keine doppelten Handler). Alt-Editor: change-Handler per onchange.
 - Fix 2 (eBay): Jeder Entwurf schickt eine feste <UUID> (md5 der Entwurfs-ID) mit – eBay lehnt ein zweites Angebot ab (Fehler 488), das wird als „schon eingestellt“ übernommen.
 - Fix 3 (Server): Sperre `sperre/einstellen/{id}` (onlyIfNew, 90 s) gegen gleichzeitige Anfragen.
+
+## 05.12.2026 – Sammelkarten: Kartenzustand (eBay-Pflicht)
+- Bei Zustand „Nicht bewertet“ (4000) in Kategorien mit „Bewertet“ (2750), z. B. 183454 Einzelkarten, wird <ConditionDescriptors> 40001 mitgeschickt: 400010 NM oder besser, 400011 Excellent, 400012 Very Good, 400013 Poor.
+- Wert: Feld kartenzustand (Auswahl im Editor), sonst aus Titel/Zustandstext erkannt (NM/Near Mint → 400010 usw.), Standard 400010.

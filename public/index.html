@@ -942,6 +942,16 @@ function renderEntw(list) {
     if (offen) card.replaceWith(offen.parentElement); else oeffne(OFFEN);
   }
 }
+// Kartenzustand für Sammelkarten (eBay-Pflicht bei „Nicht bewertet“) – gleiche Logik wie auf dem Server
+const KARTENZUSTAENDE = { "400010": "Near Mint oder besser", "400011": "Ausgezeichnet (Excellent)", "400012": "Sehr gut (Very Good)", "400013": "Schlecht (Poor)" };
+function kartenzustandFuer(d) {
+  if (KARTENZUSTAENDE[d.kartenzustand]) return d.kartenzustand;
+  const t = `${d.titel || ""} ${d.zustandText || ""}`;
+  if (/\b(poor|damaged|heavily played|stark bespielt|beschädigt|knick)\b/i.test(t)) return "400013";
+  if (/\b(very good|\bVG\b|light played|leicht bespielt|played)\b/i.test(t)) return "400012";
+  if (/\b(excellent|\bEX\b)\b/i.test(t) && !/near ?mint|\bNM\b/i.test(t)) return "400011";
+  return "400010";
+}
 // Preis-Ampel: wie sicher ist der Preis (nur eBay-Daten)?
 const AMPEL = { gruen: "🟢", gelb: "🟡", rot: "🔴" };
 function preisInfo(pc, kurz = false) {
@@ -1085,6 +1095,7 @@ function oeffne(id) {
       <div class="row hidden" id="ksuche-${id}" style="margin-top:8px"><input type="search" placeholder="Suchbegriff, z. B. Nintendo 64 Spiel" style="flex:1"><button class="btn s">Suchen</button></div>
       <div class="grid2">
         <div><label class="f">Zustand</label><select data-k="zustandId">${(kat.zustaende || []).map(z => `<option value="${esc(z.id)}" ${z.id === d.zustandId ? "selected" : ""}>${esc(z.name)}</option>`).join("")}</select></div>
+        ${d.zustandId === "4000" && (kat.zustaende || []).some(z => z.id === "2750") ? `<div><label class="f">Kartenzustand</label><select data-k="kartenzustand">${Object.entries(KARTENZUSTAENDE).map(([v, n]) => `<option value="${v}" ${v === kartenzustandFuer(d) ? "selected" : ""}>${n}</option>`).join("")}</select></div>` : ""}
         <div><label class="f">EAN (optional)</label><input type="text" data-k="ean" value="${esc(d.ean)}"></div>
         <div><label class="f">Lagerplatz #</label><input type="text" data-k="lagerplatz" placeholder="z. B. 17" value="${esc(d.lagerplatz || "")}"></div>
         <div><label class="f">Stückzahl</label><input type="number" min="1" max="999" data-k="menge" value="${d.menge || 1}"></div>

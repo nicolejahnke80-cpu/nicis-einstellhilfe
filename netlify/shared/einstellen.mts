@@ -3,6 +3,22 @@ import { anzeigeInKampagne, bildHochladen, cdata, esc, merkmaleFuer, produktsich
 import { fehlendeAngaben } from "./ki.mts";
 import { createHash } from "node:crypto";
 
+/** Sammelkarten „Nicht bewertet“ (4000): eBay verlangt den Kartenzustand (Deskriptor 40001) */
+export const KARTENZUSTAENDE: Record<string, string> = {
+  "400010": "Near Mint oder besser",
+  "400011": "Ausgezeichnet (Excellent)",
+  "400012": "Sehr gut (Very Good)",
+  "400013": "Schlecht (Poor)",
+};
+export function kartenzustandFuer(d: any) {
+  if (KARTENZUSTAENDE[String(d.kartenzustand)]) return String(d.kartenzustand);
+  const t = `${d.titel || ""} ${d.zustandText || ""}`;
+  if (/\b(poor|damaged|heavily played|stark bespielt|beschädigt|knick)\b/i.test(t)) return "400013";
+  if (/\b(very good|\bVG\b|light played|leicht bespielt|played)\b/i.test(t)) return "400012";
+  if (/\b(excellent|\bEX\b)\b/i.test(t) && !/near ?mint|\bNM\b/i.test(t)) return "400011";
+  return "400010";
+}
+
 /** Feste Kennung je Entwurf: eBay lehnt ein zweites Einstellen mit derselben UUID ab (kein Doppel-Angebot) */
 const uuidFuer = (id: string) => createHash("md5").update(`entwurf:${id}`).digest("hex").toUpperCase();
 
@@ -116,6 +132,7 @@ function itemXml(d: any, s: any, aspekte: any[] = []) {
 <PrimaryCategory><CategoryID>${esc(d.kategorieId)}</CategoryID></PrimaryCategory>
 <StartPrice currencyID="EUR">${Number(d.preis).toFixed(2)}</StartPrice>
 <ConditionID>${esc(d.zustandId)}</ConditionID>${zustandText}
+${String(d.zustandId) === "4000" && (d.kategorien || []).find((k: any) => k.id === d.kategorieId)?.zustaende?.some((z: any) => z.id === "2750") ? `<ConditionDescriptors><ConditionDescriptor><Name>40001</Name><Value>${kartenzustandFuer(d)}</Value></ConditionDescriptor></ConditionDescriptors>` : ""}
 <Country>DE</Country><Currency>EUR</Currency>
 <PostalCode>${esc(s.standort.plz)}</PostalCode>${s.standort.ort ? `<Location>${esc(s.standort.ort)}</Location>` : ""}
 <ListingDuration>GTC</ListingDuration><ListingType>FixedPriceItem</ListingType><Quantity>${Math.max(1, parseInt(d.menge) || 1)}</Quantity>

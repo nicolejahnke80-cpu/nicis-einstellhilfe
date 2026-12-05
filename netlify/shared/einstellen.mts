@@ -190,6 +190,7 @@ export async function einstellen(d: any, pruefen: boolean) {
   }
   d.warnungen = warnungen.map((w: any) => w.text);
   d.gebuehren = gebuehren(data);
+  d.fehlerDetails = null;
   if (pruefen) {
     d.geprueft = Date.now();
     d.fehler = "";

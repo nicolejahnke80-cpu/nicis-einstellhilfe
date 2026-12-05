@@ -1036,8 +1036,10 @@ $("#entwListe").addEventListener("click", async e => {
 function oeffne(id) {
   const d = DRAFTS.find(x => x.id === id); if (!d) return;
   OFFEN = id;
-  const w = $(`#entwListe [data-id="${id}"] .edw`) || $(`#bereitListe [data-id="${id}"] .edw`);
-  if (!w) return;
+  const w0 = $(`#entwListe [data-id="${id}"] .edw`) || $(`#bereitListe [data-id="${id}"] .edw`);
+  if (!w0) return;
+  // frisches Element: alte Klick-Handler weg (sonst wird z. B. „Einstellen“ mehrfach ausgelöst)
+  const w = w0.cloneNode(false); w0.replaceWith(w);
   if (d.status === "analysiere" || d.status === "neu" || d.status === "einstellen") { w.innerHTML = `<div class="box info">Bitte einen Moment – ${d.status === "einstellen" ? "der Artikel wird gerade eingestellt" : "die KI erstellt gerade das Angebot"}.</div>`; return; }
   if (d.status === "fehler") {
     w.innerHTML = `<div class="box err">${esc(d.fehler)}</div><div class="aktionen"><button class="btn p" data-a="neu">Noch mal analysieren</button><button class="btn d" data-a="del">Löschen</button></div>`;
@@ -1585,7 +1587,7 @@ function altEditor(w, id, v) {
     if (sofort) return run();
     tm = setTimeout(run, 700);
   };
-  w.addEventListener("change", e => { if (e.target.tagName === "SELECT" && e.target.dataset.k) speichern(); });
+  w.onchange = e => { if (e.target.tagName === "SELECT" && e.target.dataset.k) speichern(); };
   w.oninput = e => {
     const k = e.target.dataset.k; if (!k) return;
     if (k === "titel") titelInfo();

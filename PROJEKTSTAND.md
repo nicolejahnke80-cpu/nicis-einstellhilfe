@@ -78,3 +78,9 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - 30.11.2026: „Info für die KI“ + Anpassen kann jetzt auch den Preis ändern (ANPASSEN_TOOL.preis, z. B. „Preis 15 Euro“, „5 Euro runter“).
 - 30.11.2026: „Bereit“: „Bearbeiten ▾“ öffnet den vollen Editor (wie in Entwürfen) direkt in der Karte; Liste wird nicht neu gezeichnet, solange er offen ist.
 - 30.11.2026: Foto-Fenster (✂) kann jetzt auch drehen (↺/↻ 90°); Rahmen startet über das ganze Bild, damit reines Drehen nichts abschneidet. Gilt überall (neue Artikel, Entwürfe/Bereit, alte Angebote).
+
+## 05.12.2026 – Fehler: Tigerbox 4× eingestellt
+- Ursache: Im Reiter „Bereit“ bleibt das Editor-Element stehen; jedes Öffnen hängte einen weiteren Klick-Handler an → ein Klick auf „Einstellen“ schickte 4 Anfragen gleichzeitig.
+- Fix 1 (Browser): oeffne() ersetzt das Editor-Element durch ein frisches (keine doppelten Handler). Alt-Editor: change-Handler per onchange.
+- Fix 2 (eBay): Jeder Entwurf schickt eine feste <UUID> (md5 der Entwurfs-ID) mit – eBay lehnt ein zweites Angebot ab (Fehler 488), das wird als „schon eingestellt“ übernommen.
+- Fix 3 (Server): Sperre `sperre/einstellen/{id}` (onlyIfNew, 90 s) gegen gleichzeitige Anfragen.

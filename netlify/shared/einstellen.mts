@@ -1,6 +1,10 @@
 import { db, getJSON, getSettings, imgKey, saveDraft, type Shop } from "./store.mts";
 import { anzeigeInKampagne, bildHochladen, cdata, esc, merkmaleFuer, produktsicherheitXml, trading } from "./ebay.mts";
 import { fehlendeAngaben } from "./ki.mts";
+import { createHash } from "node:crypto";
+
+/** Feste Kennung je Entwurf: eBay lehnt ein zweites Einstellen mit derselben UUID ab (kein Doppel-Angebot) */
+const uuidFuer = (id: string) => createHash("md5").update(`entwurf:${id}`).digest("hex").toUpperCase();
 
 async function bilderHochladen(d: any) {
   d.ebayBilder = d.ebayBilder || [];
@@ -106,6 +110,7 @@ function itemXml(d: any, s: any, aspekte: any[] = []) {
     .join("");
   const zustandText = d.zustandId !== "1000" && d.zustandText ? `<ConditionDescription>${esc(String(d.zustandText).slice(0, 1000))}</ConditionDescription>` : "";
   return `<Item>
+<UUID>${uuidFuer(d.id)}</UUID>
 <Title>${esc(titelMitLager(d.titel, d.lagerplatz))}</Title>
 <Description>${cdata(mitPflichthinweisen(d.beschreibung || "", hinweisFlags(d), s))}</Description>
 <PrimaryCategory><CategoryID>${esc(d.kategorieId)}</CategoryID></PrimaryCategory>
@@ -149,7 +154,23 @@ export async function einstellen(d: any, pruefen: boolean) {
   const call = pruefen ? "VerifyAddFixedPriceItem" : "AddFixedPriceItem";
   // Merkmal-Regeln der Kategorie (ein oder mehrere Werte erlaubt?)
   const aspekte = (d.kategorien || []).find((k: any) => k.id === d.kategorieId)?.aspekte || (await merkmaleFuer(d.kategorieId).catch(() => []));
-  const { data, warnungen } = await trading(d.shop, call, itemXml(d, s, aspekte));
+  let data: any, warnungen: any[] = [];
+  try {
+    ({ data, warnungen } = await trading(d.shop, call, itemXml(d, s, aspekte)));
+  } catch (e: any) {
+    // Schon mit dieser UUID eingestellt → kein zweites Angebot, vorhandenes übernehmen
+    const doppelt = (e.details?.fehler || []).some((f: any) => String(f.code) === "488");
+    const vorhanden = e.details?.data?.DuplicateInvocationDetails?.InvocationTrackingID || e.details?.data?.ItemID;
+    if (!pruefen && doppelt) {
+      d.itemId = String(vorhanden || d.itemId || "");
+      d.status = "eingestellt";
+      d.eingestellt = d.eingestellt || Date.now();
+      d.fehler = "";
+      d.fehlerDetails = null;
+      return d;
+    }
+    throw e;
+  }
   d.warnungen = warnungen.map((w: any) => w.text);
   d.gebuehren = gebuehren(data);
   if (pruefen) {

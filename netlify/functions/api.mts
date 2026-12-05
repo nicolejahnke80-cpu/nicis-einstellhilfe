@@ -249,6 +249,16 @@ export default async (req: Request, context: Context) => {
       if (m === "POST" && seg[2] === "einstellen") {
         const { pruefen } = await req.json().catch(() => ({ pruefen: false }));
         if (d.status === "eingestellt") return json({ fehler: "Schon eingestellt" }, 409);
+        // Sperre gegen Doppelklicks: läuft schon ein Einstellen für diesen Entwurf?
+        const sperre = `sperre/einstellen/${d.id}`;
+        if (!pruefen) {
+          const { modified } = await db().setJSON(sperre, { t: Date.now() }, { onlyIfNew: true });
+          if (!modified) {
+            const laeuft: any = await getJSON(sperre);
+            if (laeuft && Date.now() - laeuft.t < 90_000) return json({ fehler: "Wird gerade schon eingestellt – bitte kurz warten." }, 409);
+            await setJSON(sperre, { t: Date.now() });
+          }
+        }
         try {
           const r = await einstellen(d, !!pruefen);
           await saveDraft(r);
@@ -258,6 +268,8 @@ export default async (req: Request, context: Context) => {
           d.fehlerDetails = e.details?.fehler || null;
           await saveDraft(d);
           return json({ ...d }, 422);
+        } finally {
+          if (!pruefen) await db().delete(sperre).catch(() => {});
         }
       }
     }

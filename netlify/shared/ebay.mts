@@ -181,7 +181,7 @@ export async function trading(shop: Shop, call: string, inner: string) {
   const fehler = errs.filter((e: any) => e.stufe === "Error");
   const warnungen = errs.filter((e: any) => e.stufe !== "Error");
   if (data.Ack === "Failure" || (fehler.length && data.Ack !== "Warning" && data.Ack !== "Success"))
-    throw new EbayError(fehler.map((e: any) => e.text).join(" · ") || "eBay-Fehler", { fehler, warnungen });
+    throw new EbayError(fehler.map((e: any) => e.text).join(" · ") || "eBay-Fehler", { fehler, warnungen, data });
   return { data, warnungen };
 }
 

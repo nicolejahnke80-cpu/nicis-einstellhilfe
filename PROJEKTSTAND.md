@@ -88,3 +88,6 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 ## 05.12.2026 – Sammelkarten: Kartenzustand (eBay-Pflicht)
 - Bei Zustand „Nicht bewertet“ (4000) in Kategorien mit „Bewertet“ (2750), z. B. 183454 Einzelkarten, wird <ConditionDescriptors> 40001 mitgeschickt: 400010 NM oder besser, 400011 Excellent, 400012 Very Good, 400013 Poor.
 - Wert: Feld kartenzustand (Auswahl im Editor), sonst aus Titel/Zustandstext erkannt (NM/Near Mint → 400010 usw.), Standard 400010.
+
+## 06.12.2026 – Genauer erkennen (eBay-Bildersuche + Websuche)
+- Vor dem Schreiben des Angebots: erkennen() – eBay Browse search_by_image mit Foto 1+2 (ähnliche Angebote) + Claude mit web_search (max 3 Suchen) bestimmt Modell/Kompatibilität/Namen (z. B. Thermomix TM5/TM6, Monster-High-Haustiere). Ergebnis geht in den Prompt und wird als d.erkennung gespeichert (Anzeige „🔎 So hat die KI den Artikel erkannt“ im Editor). Fällt die Websuche aus, nur mit eBay-Bildersuche.

@@ -373,6 +373,22 @@ export async function vergleichsAngebote(q: string) {
   });
 }
 
+/** eBay-Bildersuche: ähnliche Angebote zu einem Foto (Browse API search_by_image) */
+export async function bildSuche(jpegBase64: string) {
+  const token = await appToken();
+  const { data } = await rest(`/buy/browse/v1/item_summary/search_by_image?limit=12`, {
+    token,
+    method: "POST",
+    body: { image: jpegBase64 },
+    headers: { "x-ebay-c-enduserctx": "contextualLocation=country=DE" },
+  });
+  return (data.itemSummaries || []).map((i: any) => ({
+    titel: String(i.title || ""),
+    preis: Number(i.price?.value || 0),
+    kategorie: i.categories?.[0]?.categoryName || "",
+  }));
+}
+
 // ---------- Bilder (Media API) ----------
 export async function bildHochladen(shop: Shop, jpeg: ArrayBuffer, name: string): Promise<string> {
   const token = await userToken(shop);

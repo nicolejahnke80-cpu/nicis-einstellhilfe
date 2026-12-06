@@ -1,5 +1,5 @@
 import { db, getJSON, getSettings, imgKey, type Shop } from "./store.mts";
-import { kategorieVorschlaege, merkmaleFuer, vergleichsAngebote, zustaendeFuer } from "./ebay.mts";
+import { bildSuche, kategorieVorschlaege, merkmaleFuer, vergleichsAngebote, zustaendeFuer } from "./ebay.mts";
 import { alleEigenenVerkaeufe, PREISREGEL, preisAmpel, preisDaten, preisText } from "./preise.mts";
 
 const MODELL = () => Netlify.env.get("KI_MODELL") || "claude-sonnet-5-5";
@@ -172,6 +172,38 @@ async function brickognize(b64: string) {
   }
 }
 
+/**
+ * Artikel genau bestimmen, bevor das Angebot geschrieben wird:
+ * 1. eBay-Bildersuche mit dem Titelfoto (ähnliche Angebote → wie heißt das Ding?)
+ * 2. Websuche (z. B. „für welches Thermomix-Modell?“, „wie heißen die Monster-High-Haustiere?“)
+ * Gibt einen kurzen Text zurück; bei Fehlern leer (Analyse läuft trotzdem weiter).
+ */
+async function erkennen(client: any, bilder: any[], hinweis: string) {
+  const treffer = await bildSuche(bilder[0].source.data).catch(() => [] as any[]);
+  const zweit = bilder[1] ? await bildSuche(bilder[1].source.data).catch(() => [] as any[]) : [];
+  const ebayText = [...treffer, ...zweit].slice(0, 20).map((t: any) => `- ${t.titel} (${t.preis.toFixed(2)} €, ${t.kategorie})`).join("\n");
+  const frage = `Bestimme den Artikel auf den Fotos so GENAU wie möglich – wie ein Profi-Händler:
+- Hersteller, Produktlinie, exaktes Modell / Typnummer / Setnummer / Jahr
+- bei Ersatzteilen und Zubehör: für WELCHES Gerät/Modell es passt (z. B. Thermomix TM5 oder TM6 oder TM31 – anhand sichtbarer Merkmale unterscheiden)
+- bei Figuren/Puppen/Zubehör: offizielle Namen der Figuren, Haustiere, Teile und zu welcher Puppe/Serie sie gehören
+- woran man es erkennt (sichtbare Merkmale)
+${hinweis ? `Hinweis von Nicole: ${hinweis}\n` : ""}
+Ähnliche eBay-Angebote laut eBay-Bildersuche (können auch falsch sein):
+${ebayText || "(keine)"}
+
+Nutze die Websuche, um die Bestimmung zu prüfen (gezielt, höchstens 3 Suchen). Antworte danach in höchstens 8 kurzen Zeilen auf Deutsch: was es genau ist, Modell/Kompatibilität, Namen, und wie sicher (sicher / wahrscheinlich / unsicher). Keine Preise.`;
+  const basis = { model: MODELL(), max_tokens: 2000, messages: [{ role: "user", content: [...bilder.slice(0, 4), { type: "text", text: frage }] }] };
+  let m: any;
+  try {
+    m = await client.messages.create({ ...basis, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3, user_location: { type: "approximate", country: "DE" } }] });
+  } catch {
+    // Websuche nicht verfügbar → nur mit eBay-Bildersuche bestimmen
+    m = await client.messages.create({ ...basis, messages: [{ role: "user", content: [...bilder.slice(0, 4), { type: "text", text: frage.replace("Nutze die Websuche, um die Bestimmung zu prüfen (gezielt, höchstens 3 Suchen). ", "") }] }] });
+  }
+  const text = (m.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("").trim();
+  return text.slice(-1500);
+}
+
 export async function analysiere(draft: any) {
   const s = await getSettings();
   const [dN, dW] = await Promise.all([getJSON("shopdaten/nicideen"), getJSON("shopdaten/wonderland")]);
@@ -216,6 +248,10 @@ Automatische Bilderkennung (Brickognize) – beste Treffer:
 ${treffer.length ? treffer.map((t: any) => `- ${t.id}: ${t.name} (${t.score} % sicher)`).join("\n") : "- keine Treffer"}
 Wenn ein Treffer zu den Fotos passt: Figurnummer (z. B. sw0001) und offiziellen Namen in Titel, Merkmale und Beschreibung übernehmen. Passt keiner sicher, nur beschreiben, was zu sehen ist, und in „hinweise“ kurz nachfragen. Fehlende oder fremde Teile (Beine, Haare, Zubehör) ehrlich nennen.`);
   }
+  // --- Genau erkennen: eBay-Bildersuche + Websuche (Modell, Kompatibilität, Namen) ---
+  const erkannt = await erkennen(client, bilder, draft.hinweis || "").catch(() => "");
+  draft.erkennung = erkannt;
+  if (erkannt) nutzer.push(`## Erkennung (eBay-Bildersuche + Websuche) – nutze das für exakte Modell-/Typbezeichnung, Kompatibilität und Namen in Titel, Merkmalen und Beschreibung. Nur übernehmen, was zu den Fotos passt:\n${erkannt}`);
   nutzer.push("Erstelle das Angebot und gib es AUSSCHLIESSLICH über das Werkzeug angebot_entwurf zurück (kein weiterer Text).");
 
   const m1 = await client.messages.create({
@@ -336,6 +372,7 @@ ${vergText || "(keine gefunden)"}`,
     merkmale: d?.merkmale || Object.fromEntries(Object.entries(a.merkmale || {}).map(([k, v]) => [k, [String(v)]])),
     preis: endPreis,
     preisCheck: preisAmpel(pd, endPreis),
+    erkennung: erkannt,
     ki: {
       artikel: a.artikel,
       suchbegriff: a.suchbegriff,

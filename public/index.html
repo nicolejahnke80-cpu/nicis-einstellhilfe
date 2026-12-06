@@ -1117,7 +1117,7 @@ function oeffne(id) {
       </div>
       <label class="f">Titel <span class="cnt" id="cnt-${id}"></span></label>
       <input type="text" data-k="titel" value="${esc(d.titel)}" maxlength="80">
-      ${d.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(d.ki.preisBegruendung)}</div>` : ""}${preisInfo(d.preisCheck)}
+      ${d.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(d.ki.preisBegruendung)}</div>` : ""}${preisInfo(d.preisCheck)}${d.erkennung ? `<details class="pinfo"><summary>🔎 So hat die KI den Artikel erkannt</summary><div style="white-space:pre-wrap">${esc(d.erkennung)}</div></details>` : ""}
       ${d.ki?.vergleich?.length ? `<details><summary>Vergleichsangebote bei eBay (${d.ki.vergleich.length})</summary><div class="verg">${d.ki.vergleich.map(v => `<div><b>${euro(v.gesamt)}</b> <span class="mut">(${euro(v.preis)} + ${euro(v.versand)})</span> · ${esc(v.zustand || "")} · ${esc(v.titel)}</div>`).join("")}</div></details>` : ""}
       <div class="grid2">
         <div><label class="f">eBay-Kategorie</label><select data-k="kategorieId">${d.kategorieId ? "" : '<option value="">– bitte wählen –</option>'}${(d.kategorien || []).map(k => `<option value="${esc(k.id)}" ${k.id === d.kategorieId ? "selected" : ""}>${esc(k.pfad)}</option>`).join("")}<option value="__suche">Andere Kategorie suchen …</option></select></div>

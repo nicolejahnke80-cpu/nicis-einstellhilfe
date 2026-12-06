@@ -576,7 +576,7 @@ const nurBilder = files => files.filter(f => f && (f.type.startsWith("image/") |
 function neuerArtikel(files, name = "") {
   files = nurBilder(files).slice(0, 24);
   if (!files.length) return;
-  neue.push({ id: Math.random().toString(36).slice(2), name, files, haupt: 0, hinweis: "", shopWunsch: "auto", preisWunsch: "", lagerplatz: "", menge: 1, urls: files.map(f => URL.createObjectURL(f)) });
+  neue.push({ id: Math.random().toString(36).slice(2), name, files, haupt: 0, hinweis: "", shopWunsch: "auto", preisWunsch: "", lagerplatz: "", menge: 1, lego: false, urls: files.map(f => URL.createObjectURL(f)) });
   aktiv = neue.length - 1; neuerFaellig = false;
   neue.forEach(x => x.geaendert ||= Date.now());
 }
@@ -635,7 +635,7 @@ function merkeNeue() {
   clearTimeout(merkT);
   merkT = setTimeout(async () => {
     try {
-      const daten = neue.filter(a => !a.status).map(({ id, name, files, haupt, hinweis, shopWunsch, preisWunsch, lagerplatz, menge }) => ({ id, name, files, haupt, hinweis, shopWunsch, preisWunsch, lagerplatz, menge }));
+      const daten = neue.filter(a => !a.status).map(({ id, name, files, haupt, hinweis, shopWunsch, preisWunsch, lagerplatz, menge, lego }) => ({ id, name, files, haupt, hinweis, shopWunsch, preisWunsch, lagerplatz, menge, lego }));
       const db = await NEU_DB(); db.transaction("neu", "readwrite").objectStore("neu").put(daten, "liste");
     } catch {}
   }, 500);
@@ -673,6 +673,7 @@ function renderNeu() {
         <div class="micw"><textarea data-f="hinweis" placeholder="z. B. getestet, funktioniert · Anleitung fehlt · Kratzer hinten">${esc(a.hinweis)}</textarea><button type="button" class="mic" data-mic title="Sprechen statt tippen">🎤</button></div>
         <label class="f">Shop</label>
         <div class="seg" data-seg="${ai}">${[["auto", "Automatisch"], ["nicideen", "Nicideen"], ["wonderland", "Wonderland"]].map(([v, t]) => `<button data-v="${v}" class="${a.shopWunsch === v ? "on" : ""}">${t}</button>`).join("")}</div>
+        <label class="row small" style="margin-top:10px;gap:8px;cursor:pointer"><input type="checkbox" data-lego="${ai}" ${a.lego ? "checked" : ""}> <b>🧱 LEGO-Minifigur</b> <span class="mut">(Figur wird automatisch erkannt)</span></label>
         <label class="f">Preiswunsch (optional)</label>
         <input type="text" data-f="preisWunsch" placeholder="leer = KI schlägt vor" value="${esc(a.preisWunsch)}">
         <div class="grid2" style="gap:10px">
@@ -693,6 +694,10 @@ $("#neuListe").addEventListener("input", e => { merkeNeue(); const c = e.target.
 $("#neuListe").addEventListener("input", e => {
   const c = e.target.closest(".neu"); if (!c || !e.target.dataset.f) return;
   neue[c.dataset.i][e.target.dataset.f] = e.target.value;
+});
+$("#neuListe").addEventListener("change", e => {
+  if (e.target.dataset.lego === undefined) return;
+  const a = neue[+e.target.dataset.lego]; a.lego = e.target.checked; if (a.lego) a.shopWunsch = "wonderland"; merkeNeue(); renderNeu();
 });
 $("#neuListe").addEventListener("click", e => {
   const t = e.target;
@@ -777,7 +782,7 @@ async function artikelStarten(a) {
   try {
     const files = [a.files[a.haupt], ...a.files.filter((_, i) => i !== a.haupt)];
     a.status = "lädt Fotos hoch …"; renderNeu();
-    d = await api("/drafts", { method: "POST", json: { bilder: files.length, name: a.name, hinweis: a.hinweis, shopWunsch: a.shopWunsch, preisWunsch: a.preisWunsch, lagerplatz: a.lagerplatz, menge: a.menge } });
+    d = await api("/drafts", { method: "POST", json: { bilder: files.length, name: a.name, hinweis: a.hinweis, shopWunsch: a.shopWunsch, preisWunsch: a.preisWunsch, lagerplatz: a.lagerplatz, menge: a.menge, lego: a.lego } });
     // Fotos der Reihe nach lesen (Titelbild bleibt vorne); nicht lesbare Fotos werden übersprungen
     const kaputt = [];
     let fertig = 0, pos = 0;

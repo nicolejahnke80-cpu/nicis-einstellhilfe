@@ -158,6 +158,20 @@ function toolInput(msg: any, name: string) {
   throw new Error("Die KI hat keinen Entwurf geliefert.");
 }
 
+/** LEGO-Minifigur per Brickognize erkennen (kostenlos) – liefert die 3 besten Treffer */
+async function brickognize(b64: string) {
+  try {
+    const fd = new FormData();
+    fd.append("query_image", new Blob([Buffer.from(b64, "base64")], { type: "image/jpeg" }), "figur.jpg");
+    const r = await fetch("https://api.brickognize.com/predict/figs/", { method: "POST", body: fd });
+    if (!r.ok) return [];
+    const j: any = await r.json();
+    return (j.items || []).slice(0, 3).map((i: any) => ({ id: i.id, name: i.name, score: Math.round((i.score || 0) * 100) }));
+  } catch {
+    return [];
+  }
+}
+
 export async function analysiere(draft: any) {
   const s = await getSettings();
   const [dN, dW] = await Promise.all([getJSON("shopdaten/nicideen"), getJSON("shopdaten/wonderland")]);
@@ -194,6 +208,14 @@ ${shopBlock("wonderland", s, dW)}`;
   if (draft.shopWunsch && draft.shopWunsch !== "auto") nutzer.push(`Shop ist vorgegeben: ${draft.shopWunsch}`);
   if (draft.preisWunsch) nutzer.push(`Preiswunsch von Nicole: ${draft.preisWunsch} €`);
   if ((draft.menge || 1) > 1) nutzer.push(`Nicole hat ${draft.menge} gleiche Exemplare. Das Angebot gilt pro Stück (Mehrfachangebot) – Titel und Beschreibung für EIN Exemplar schreiben, kein „Konvolut“.`);
+  if (draft.lego) {
+    const treffer = await brickognize(bilder[0].source.data);
+    draft.legoTreffer = treffer;
+    nutzer.push(`Es ist eine LEGO-Minifigur (Shop: Nicis.Wonderland, Emoji 🔥 bzw. 🌸 nach ihren Regeln).
+Automatische Bilderkennung (Brickognize) – beste Treffer:
+${treffer.length ? treffer.map((t: any) => `- ${t.id}: ${t.name} (${t.score} % sicher)`).join("\n") : "- keine Treffer"}
+Wenn ein Treffer zu den Fotos passt: Figurnummer (z. B. sw0001) und offiziellen Namen in Titel, Merkmale und Beschreibung übernehmen. Passt keiner sicher, nur beschreiben, was zu sehen ist, und in „hinweise“ kurz nachfragen. Fehlende oder fremde Teile (Beine, Haare, Zubehör) ehrlich nennen.`);
+  }
   nutzer.push("Erstelle das Angebot und gib es AUSSCHLIESSLICH über das Werkzeug angebot_entwurf zurück (kein weiterer Text).");
 
   const m1 = await client.messages.create({

@@ -1587,7 +1587,7 @@ function altEditor(w, id, v) {
         <div><label class="f">Preis (€) <span class="vorher" style="text-transform:none">· bisher ${euro(o.preis)}</span></label><input type="text" data-k="preis" value="${String(n.preis ?? "").replace(".", ",")}"></div>
         <div></div>
       </div>
-      ${v.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(v.ki.preisBegruendung)}</div>` : ""}${preisInfo(v.ki?.preisCheck)}
+      ${v.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(v.ki.preisBegruendung)}</div>` : ""}${preisInfo(v.ki?.preisCheck)}${v.ki?.erkennung ? `<details class="pinfo"><summary>🔎 So hat die KI den Artikel erkannt</summary><div style="white-space:pre-wrap">${esc(v.ki.erkennung)}</div></details>` : ""}
       ${v.ki?.vergleich?.length ? `<details><summary>Vergleichsangebote bei eBay (${v.ki.vergleich.length})</summary><div class="verg">${v.ki.vergleich.map(x => `<div><b>${euro(x.gesamt)}</b> <span class="mut">(${euro(x.preis)} + ${euro(x.versand)})</span> · ${esc(x.zustand || "")} · ${esc(x.titel)}</div>`).join("")}</div></details>` : ""}
       <label class="f">Shop-Kategorie ${o.shopKategorieId && n.shopKategorieId !== o.shopKategorieId ? `<span class="vorher" style="text-transform:none">· bisher ${esc(katName(ALT.shop, o.shopKategorieId) || "keine / Oberkategorie")}</span>` : ""}</label>
       <select data-k="shopKategorieId"><option value="">– keine –</option>${(SKATS[ALT.shop] || []).map(k => `<option value="${esc(k.id)}" ${k.id === (n.shopKategorieId || o.shopKategorieId) ? "selected" : ""}>${esc(k.pfad)}</option>`).join("")}</select>

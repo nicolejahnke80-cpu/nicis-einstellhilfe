@@ -74,7 +74,7 @@ export async function vorschlagErstellen(shop: Shop, itemId: string, wunsch = ""
         // eigene Foto-Änderungen (Zuschnitt, Reihenfolge) nicht überschreiben
         bilder: aktuell.neu?.bilder?.length ? aktuell.neu.bilder : original.bilder,
       },
-      ki: { preisBegruendung: v.preisBegruendung, aenderungen: v.aenderungen, rueckfrage: v.rueckfrage, vergleich: v.vergleich, preisCheck: v.preisCheck },
+      ki: { preisBegruendung: v.preisBegruendung, aenderungen: v.aenderungen, rueckfrage: v.rueckfrage, vergleich: v.vergleich, preisCheck: v.preisCheck, erkennung: v.erkennung },
       zeit: Date.now(),
     });
   } catch (e: any) {

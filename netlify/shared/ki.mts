@@ -191,7 +191,8 @@ ${hinweis ? `Hinweis von Nicole: ${hinweis}\n` : ""}
 Ähnliche eBay-Angebote laut eBay-Bildersuche (können auch falsch sein):
 ${ebayText || "(keine)"}
 
-Nutze die Websuche, um die Bestimmung zu prüfen (gezielt, höchstens 3 Suchen). Antworte danach in höchstens 8 kurzen Zeilen auf Deutsch: was es genau ist, Modell/Kompatibilität, Namen, und wie sicher (sicher / wahrscheinlich / unsicher). Keine Preise.`;
+Nutze die Websuche, um die Bestimmung zu prüfen (gezielt, höchstens 3 Suchen). Antworte danach in höchstens 8 kurzen Zeilen auf Deutsch: was es genau ist, Modell/Kompatibilität, Namen, und wie sicher (sicher / wahrscheinlich / unsicher). Keine Preise.
+Letzte Zeile genau so: „Suchbegriff: <bester eBay-Suchbegriff für genau diesen Artikel, 3–7 Wörter>“`;
   const basis = { model: MODELL(), max_tokens: 2000, messages: [{ role: "user", content: [...bilder.slice(0, 4), { type: "text", text: frage }] }] };
   let m: any;
   try {
@@ -515,7 +516,20 @@ export async function altVorschlag(shop: Shop, o: any, stats: any, wunsch: strin
   const daten: any = await getJSON(`shopdaten/${shop}`);
   const cfg = s.shops[shop];
   const vorlage = cfg.vorlageHtml?.trim() || daten?.beispiele?.[0]?.html || STANDARD_VORLAGE[shop];
-  const suchbegriff = suchbegriffAusTitel(o.titel);
+  // Artikel genau bestimmen (eBay-Bildersuche + Websuche) – mit den eBay-Fotos des Angebots
+  const fotos = (
+    await Promise.all(
+      (o.bilder || []).slice(0, 3).map((u: string) =>
+        fetch(String(u).replace(/\$_\d+\.JPG/i, "$_57.JPG"))
+          .then((r) => (r.ok ? r.arrayBuffer() : null))
+          .catch(() => null)
+      )
+    )
+  )
+    .filter((b): b is ArrayBuffer => !!b && b.byteLength < 4_500_000)
+    .map((buf) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: Buffer.from(buf).toString("base64") } }));
+  const erkannt = fotos.length ? await erkennen(claude(), fotos, wunsch).catch(() => "") : "";
+  const suchbegriff = erkannt.match(/Suchbegriff:\s*„?([^“\n]+)/i)?.[1]?.trim() || suchbegriffAusTitel(o.titel);
   const [vergleich, eigeneAlle] = await Promise.all([
     vergleichsAngebote(suchbegriff).catch(() => [] as any[]),
     alleEigenenVerkaeufe().catch(() => [] as any[]),
@@ -548,7 +562,7 @@ Diese Infos MÜSSEN im Ergebnis stehen:
 - Widersprechende alte Aussagen entfernen.
 - Eine Rückfrage zu etwas, das hier schon beantwortet ist, NICHT noch einmal stellen.
 ` : ""}
-## Altes Angebot
+${erkannt ? `## Erkennung (eBay-Bildersuche + Websuche) – für exakte Bezeichnung, Kompatibilität und Namen (z. B. zu welcher Puppe/Serie etwas gehört) in Titel und Beschreibung nutzen, nur was zu den Fotos passt:\n${erkannt}\n\n` : ""}## Altes Angebot
 Titel: ${o.titel}
 Preis: ${o.preis} €
 Zustand: ${o.zustandName}${o.zustandText ? ` – ${o.zustandText}` : ""}
@@ -590,6 +604,7 @@ Antworte ausschließlich über das Werkzeug angebot_ueberarbeitet.`;
     beschreibung: a.beschreibung_html || o.beschreibung,
     preis: Number(a.preis) || o.preis,
     preisCheck: preisAmpel(pd, Number(a.preis) || o.preis),
+    erkennung: erkannt,
     preisBegruendung: a.preis_begruendung || "",
     aenderungen: a.aenderungen || "",
     rueckfrage: a.rueckfrage || "",

@@ -21,7 +21,7 @@ const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 const EDITIERBAR = [
   "shop", "titel", "preis", "kategorieId", "shopKategorieId", "zustandId", "zustandText", "merkmale", "ean",
-  "beschreibung", "hinweis", "shopWunsch", "preisWunsch", "kategorien", "status", "abgehakt", "lagerplatz", "menge", "batterie", "u3", "kartenzustand",
+  "beschreibung", "hinweis", "shopWunsch", "preisWunsch", "kategorien", "status", "abgehakt", "lagerplatz", "menge", "batterie", "u3", "kartenzustand", "video",
 ];
 
 function seite(titel: string, text: string) {
@@ -184,8 +184,18 @@ export default async (req: Request, context: Context) => {
       }
       if (m === "DELETE" && seg.length === 2) {
         const { blobs } = await db().list({ prefix: `img/${d.id}/` });
-        await Promise.all(blobs.map((x) => db().delete(x.key)));
+        const v = await db().list({ prefix: `vid/${d.id}/` });
+        await Promise.all([...blobs, ...v.blobs].map((x) => db().delete(x.key)));
         await db().delete(draftKey(d.id));
+        return json({ ok: true });
+      }
+      // Video-Teil hochladen: PUT /drafts/:id/video/:n  (je max. 4 MB)
+      if (m === "PUT" && seg[2] === "video") {
+        const n = Number(seg[3]);
+        if (!(n >= 0 && n < 40)) return json({ fehler: "Ungültig" }, 400);
+        const buf = await req.arrayBuffer();
+        if (buf.byteLength > 4_400_000) return json({ fehler: "Teil zu groß" }, 413);
+        await db().set(`vid/${d.id}/${n}`, buf);
         return json({ ok: true });
       }
       // Foto hochladen: PUT /drafts/:id/bild/:n/:art  (art = voll | ki)

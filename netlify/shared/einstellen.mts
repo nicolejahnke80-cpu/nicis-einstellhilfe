@@ -1,5 +1,5 @@
 import { db, getJSON, getSettings, imgKey, saveDraft, type Shop } from "./store.mts";
-import { anzeigeInKampagne, bildHochladen, cdata, esc, merkmaleFuer, produktsicherheitXml, trading } from "./ebay.mts";
+import { anzeigeInKampagne, bildHochladen, cdata, esc, merkmaleFuer, produktsicherheitXml, trading, videoStatus } from "./ebay.mts";
 import { fehlendeAngaben } from "./ki.mts";
 import { createHash } from "node:crypto";
 
@@ -138,6 +138,7 @@ ${String(d.zustandId) === "4000" && (d.kategorien || []).find((k: any) => k.id =
 <ListingDuration>GTC</ListingDuration><ListingType>FixedPriceItem</ListingType><Quantity>${Math.max(1, parseInt(d.menge) || 1)}</Quantity>
 <SKU>${esc(d.lagerplatz || d.id)}</SKU>
 <PictureDetails>${(d.ebayBilder || []).map((u: string) => `<PictureURL>${esc(u)}</PictureURL>`).join("")}</PictureDetails>
+${d.ebayVideoId && d.videoShop === d.shop && d.videoStatus === "LIVE" ? `<VideoDetails><VideoID>${esc(d.ebayVideoId)}</VideoID></VideoDetails>` : ""}
 <SellerProfiles>
 <SellerShippingProfile><ShippingProfileID>${esc(p.shipping)}</ShippingProfileID></SellerShippingProfile>
 <SellerReturnProfile><ReturnProfileID>${esc(p.return)}</ReturnProfileID></SellerReturnProfile>
@@ -165,6 +166,15 @@ export async function einstellen(d: any, pruefen: boolean) {
   const fehlt = fehlendeAngaben(d, s, { [d.shop]: await getJSON(`shopdaten/${d.shop}`) });
   if (fehlt.length) throw new Error(`Es fehlt noch: ${fehlt.join(", ")}`);
 
+  // Video: muss bei eBay fertig verarbeitet sein
+  if (d.video) {
+    if (!d.ebayVideoId || d.videoShop !== d.shop)
+      throw new Error("Das Video ist noch nicht bei eBay (wird nach der Analyse automatisch hochgeladen). Bitte in den Details auf „Video zu eBay senden“ tippen und kurz warten.");
+    if (d.videoStatus !== "LIVE") {
+      d.videoStatus = await videoStatus(d.shop, d.ebayVideoId).catch(() => d.videoStatus);
+      if (d.videoStatus !== "LIVE") throw new Error(`Das Video wird noch von eBay verarbeitet (${d.videoStatus}). Bitte in 1–2 Minuten noch mal versuchen.`);
+    }
+  }
   await bilderHochladen(d);
   await saveDraft(d);
 

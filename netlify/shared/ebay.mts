@@ -397,6 +397,47 @@ export async function bildHochladen(shop: Shop, jpeg: ArrayBuffer, name: string)
   return g.data.imageUrl;
 }
 
+// ---------- Video (Media API) ----------
+const MEDIA = "https://apim.ebay.com/commerce/media/v1_beta";
+export async function videoStatus(shop: Shop, id: string): Promise<string> {
+  const token = await userToken(shop);
+  const { data } = await rest(`${MEDIA}/video/${encodeURIComponent(id)}`, { token });
+  return data.status || "UNBEKANNT";
+}
+/** Video anlegen, hochladen und warten, bis eBay es freigibt (LIVE) */
+export async function videoHochladen(shop: Shop, bytes: Uint8Array, titel: string) {
+  const token = await userToken(shop);
+  const r = await fetch(`${MEDIA}/video`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ title: String(titel || "Video").slice(0, 80), size: bytes.byteLength, classification: ["ITEM"] }),
+  });
+  if (!r.ok) {
+    const j: any = await r.json().catch(() => ({}));
+    throw new EbayError(`Video anlegen fehlgeschlagen: ${j.errors?.[0]?.longMessage || j.errors?.[0]?.message || r.status}`, j);
+  }
+  const loc = r.headers.get("location") || "";
+  const id = loc.split("/").pop() || "";
+  if (!id) throw new EbayError("Video: keine Video-ID erhalten");
+  const u = await fetch(`${MEDIA}/video/${encodeURIComponent(id)}/upload`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream", "content-length": String(bytes.byteLength) },
+    body: bytes as any,
+  });
+  if (!u.ok) {
+    const j: any = await u.json().catch(() => ({}));
+    throw new EbayError(`Video-Upload fehlgeschlagen: ${j.errors?.[0]?.longMessage || j.errors?.[0]?.message || u.status}`, j);
+  }
+  // eBay verarbeitet das Video – bis zu ~8 Minuten warten
+  let status = "PROCESSING";
+  for (let i = 0; i < 48 && status !== "LIVE"; i++) {
+    await new Promise((ok) => setTimeout(ok, 10000));
+    status = await videoStatus(shop, id).catch(() => status);
+    if (status === "PROCESSING_FAILED" || status === "BLOCKED") break;
+  }
+  return { id, status };
+}
+
 export async function anzeigeInKampagne(shop: Shop, campaignId: string, listingId: string, prozent: number) {
   const token = await userToken(shop);
   await rest(`/sell/marketing/v1/ad_campaign/${encodeURIComponent(campaignId)}/ad`, {

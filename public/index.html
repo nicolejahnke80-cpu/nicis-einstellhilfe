@@ -576,7 +576,7 @@ const nurBilder = files => files.filter(f => f && (f.type.startsWith("image/") |
 function neuerArtikel(files, name = "") {
   files = nurBilder(files).slice(0, 24);
   if (!files.length) return;
-  neue.push({ id: Math.random().toString(36).slice(2), name, files, haupt: 0, hinweis: "", shopWunsch: "auto", preisWunsch: "", lagerplatz: "", menge: 1, lego: false, urls: files.map(f => URL.createObjectURL(f)) });
+  neue.push({ id: Math.random().toString(36).slice(2), name, files, haupt: 0, hinweis: "", shopWunsch: "auto", preisWunsch: "", lagerplatz: "", menge: 1, lego: false, video: null, urls: files.map(f => URL.createObjectURL(f)) });
   aktiv = neue.length - 1; neuerFaellig = false;
   neue.forEach(x => x.geaendert ||= Date.now());
 }
@@ -674,6 +674,7 @@ function renderNeu() {
         <label class="f">Shop</label>
         <div class="seg" data-seg="${ai}">${[["auto", "Automatisch"], ["nicideen", "Nicideen"], ["wonderland", "Wonderland"]].map(([v, t]) => `<button data-v="${v}" class="${a.shopWunsch === v ? "on" : ""}">${t}</button>`).join("")}</div>
         <label class="row small" style="margin-top:10px;gap:8px;cursor:pointer"><input type="checkbox" data-lego="${ai}" ${a.lego ? "checked" : ""}> <b>🧱 LEGO-Minifigur</b> <span class="mut">(Figur wird automatisch erkannt)</span></label>
+        <div class="row small" style="margin-top:10px;gap:8px">${a.video ? `🎬 <b>${esc(a.video.name)}</b> <span class="mut">(${Math.round(a.video.size / 1e6)} MB)</span> <button class="btn s d" data-videoweg="${ai}">entfernen</button>` : `<label class="btn s" style="cursor:pointer">🎬 Video hinzufügen<input type="file" accept="video/*" data-video="${ai}" class="hidden"></label> <span class="mut">max. 150 MB, kurz (bis ca. 1 Min.)</span>`}</div>
         <label class="f">Preiswunsch (optional)</label>
         <input type="text" data-f="preisWunsch" placeholder="leer = KI schlägt vor" value="${esc(a.preisWunsch)}">
         <div class="grid2" style="gap:10px">
@@ -695,7 +696,23 @@ $("#neuListe").addEventListener("input", e => {
   const c = e.target.closest(".neu"); if (!c || !e.target.dataset.f) return;
   neue[c.dataset.i][e.target.dataset.f] = e.target.value;
 });
+$("#neuListe").addEventListener("click", e => {
+  const i = e.target.dataset.videoweg; if (i === undefined) return;
+  neue[+i].video = null; renderNeu();
+});
+document.addEventListener("click", async e => {
+  const id = e.target.dataset?.videosenden; if (!id) return;
+  e.target.disabled = true; e.target.textContent = "wird gesendet …";
+  await fetch("/api/analyse", { method: "POST", headers: { "x-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ id, modus: "video" }) });
+  toast("Video geht zu eBay – das dauert ein paar Minuten.");
+  setTimeout(ladeDrafts, 3000);
+});
 $("#neuListe").addEventListener("change", e => {
+  if (e.target.dataset.video !== undefined) {
+    const f = e.target.files?.[0], a = neue[+e.target.dataset.video]; if (!f || !a) return;
+    if (f.size > 150e6) return toast("Das Video ist größer als 150 MB – bitte kürzen.");
+    a.video = f; return renderNeu();
+  }
   if (e.target.dataset.lego === undefined) return;
   const a = neue[+e.target.dataset.lego]; a.lego = e.target.checked; if (a.lego) a.shopWunsch = "wonderland"; merkeNeue(); renderNeu();
 });
@@ -716,7 +733,7 @@ $("#neuListe").addEventListener("click", e => {
     });
   }
   else if (t.closest(".seg") && t.dataset.v) { neue[+t.closest(".seg").dataset.seg].shopWunsch = t.dataset.v; renderNeu(); }
-  else if (t.closest(".neu") && !t.closest("textarea,input,button")) { const i = +t.closest(".neu").dataset.i; if (!neue[i].status && (aktiv !== i || neuerFaellig)) { aktiv = i; neuerFaellig = false; renderNeu(); } }
+  else if (t.closest(".neu") && !t.closest("textarea,input,button,label")) { const i = +t.closest(".neu").dataset.i; if (!neue[i].status && (aktiv !== i || neuerFaellig)) { aktiv = i; neuerFaellig = false; renderNeu(); } }
 });
 ladeNeue();
 $("#neuLeeren").onclick = () => { if (confirm("Alle noch nicht analysierten Artikel verwerfen?")) { neue = []; aktiv = -1; neuerFaellig = true; renderNeu(); } };
@@ -813,6 +830,14 @@ async function artikelStarten(a) {
     if (fertigeBilder.length < files.length) {
       await api(`/drafts/${d.id}`, { method: "PUT", json: { bilder: fertigeBilder.length } });
       toast(`${kaputt.length} Foto${kaputt.length > 1 ? "s" : ""} ließ${kaputt.length > 1 ? "en" : ""} sich nicht lesen und wurde${kaputt.length > 1 ? "n" : ""} weggelassen: ${kaputt.join(", ")}`, 9000);
+    }
+    if (a.video) {
+      const T = 4_000_000, teile = Math.ceil(a.video.size / T);
+      for (let n = 0; n < teile; n++) {
+        a.status = `lädt Video hoch … ${Math.round((n / teile) * 100)} %`; renderNeu();
+        await api(`/drafts/${d.id}/video/${n}`, { method: "PUT", body: a.video.slice(n * T, (n + 1) * T), headers: { "content-type": "application/octet-stream" } });
+      }
+      await api(`/drafts/${d.id}`, { method: "PUT", json: { video: { name: a.video.name, size: a.video.size, teile } } });
     }
     await fetch("/api/analyse", { method: "POST", headers: { "x-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ id: d.id }) });
     const ix = neue.indexOf(a);
@@ -1073,6 +1098,7 @@ function oeffne(id) {
     <div>
       <div class="bilder">${Array.from({ length: d.bilder }, (_, i) => `<div class="bw" data-crop="${i}" title="Anklicken zum Zuschneiden oder Drehen"><img src="${bildUrl(d, i)}" loading="lazy">${d.status === "eingestellt" || d.bilder < 2 ? "" : `<div class="k">${i ? `<button data-mv="${i}:-1" title="Nach vorne">◀</button>` : ""}${i < d.bilder - 1 ? `<button data-mv="${i}:1" title="Nach hinten">▶</button>` : ""}${i ? `<button data-mv="${i}:0" title="Als Titelbild">★</button>` : ""}</div>`}${i === 0 && d.bilder > 1 ? `<span class="tb">Titelbild</span>` : ""}<span class="tip">✂ zuschneiden / drehen</span></div>`).join("")}</div>
       ${d.status === "eingestellt" ? "" : `<div class="row" style="margin-top:8px"><label class="btn s" style="cursor:pointer">＋ Fotos hinzufügen<input type="file" multiple accept="image/*,.heic,.heif" class="hidden" data-fotodazu></label><span class="small mut">kommen direkt hinter das Titelbild</span></div>`}
+      ${d.video ? `<div class="box ${d.videoStatus === "LIVE" ? "ok" : d.videoStatus === "FEHLER" ? "err" : "warn"}">🎬 Video: <b>${esc(d.video.name)}</b> – ${d.videoStatus === "LIVE" ? "bei eBay bereit ✓" : d.videoStatus === "FEHLER" ? "Fehler: " + esc(d.videoFehler || "") : d.videoStatus ? "wird von eBay verarbeitet … (" + esc(d.videoStatus) + ")" : "noch nicht bei eBay"}${d.videoStatus !== "LIVE" ? ` <button class="btn s" data-videosenden="${d.id}">Video zu eBay senden</button>` : ""}</div>` : ""}
       <div class="box info"><b>KI:</b> ${esc(d.ki?.artikel || "")}<br>Sicherheit: <b>${esc(d.ki?.sicherheit || "–")}</b>${d.ki?.hinweise ? `<br>${esc(d.ki.hinweise)}` : ""}</div>
       <label class="f">Deine Infos / Änderungswunsch</label>
       <div class="micw"><textarea id="wunsch-${id}" rows="3" placeholder="z. B. original LEGO, vollständig, mit Motor, getestet – oder: schreib rein, dass …"></textarea><button type="button" class="mic" data-mic title="Sprechen statt tippen">🎤</button></div>

@@ -2,6 +2,33 @@ import type { Config } from "@netlify/functions";
 import { checkAuth, getDraft, getJSON, getSettings, saveDraft } from "../shared/store.mts";
 import { analysiere, anpassen, fehlendeAngaben } from "../shared/ki.mts";
 import { einstellen } from "../shared/einstellen.mts";
+import { db } from "../shared/store.mts";
+import { videoHochladen } from "../shared/ebay.mts";
+
+async function videoZuEbay(id: string) {
+  const d: any = await getDraft(id);
+  if (!d?.video || !d.shop) return;
+  d.videoStatus = "HOCHLADEN"; d.videoFehler = "";
+  await saveDraft(d);
+  try {
+    const teile: Uint8Array[] = [];
+    for (let n = 0; n < (d.video.teile || 0); n++) {
+      const b = (await db().get(`vid/${id}/${n}`, { type: "arrayBuffer" })) as ArrayBuffer | null;
+      if (!b) throw new Error(`Video-Teil ${n + 1} fehlt – bitte Video neu hinzufügen.`);
+      teile.push(new Uint8Array(b));
+    }
+    const gesamt = new Uint8Array(teile.reduce((a, t) => a + t.byteLength, 0));
+    let o = 0; for (const t of teile) { gesamt.set(t, o); o += t.byteLength; }
+    const r = await videoHochladen(d.shop, gesamt, d.titel || d.video.name);
+    const akt: any = (await getDraft(id)) || d;
+    Object.assign(akt, { ebayVideoId: r.id, videoStatus: r.status, videoShop: d.shop, videoFehler: r.status === "LIVE" ? "" : r.status === "PROCESSING" ? "" : `eBay meldet: ${r.status}` });
+    await saveDraft(akt);
+  } catch (e: any) {
+    const akt: any = (await getDraft(id)) || d;
+    akt.videoStatus = "FEHLER"; akt.videoFehler = e?.message || String(e);
+    await saveDraft(akt);
+  }
+}
 
 // Hintergrund-Funktion: darf bis zu 15 Minuten laufen, Ergebnis landet im Entwurf.
 export default async (req: Request) => {
@@ -10,6 +37,7 @@ export default async (req: Request) => {
   if (!id) return;
   const d: any = await getDraft(id);
   if (!d) return;
+  if (modus === "video") return videoZuEbay(id);
 
   d.status = "analysiere";
   d.fehler = "";
@@ -40,6 +68,10 @@ export default async (req: Request) => {
     const aktuell: any = (await getDraft(id)) || d; // falls inzwischen bearbeitet
     Object.assign(aktuell, r, { status: "fertig", analysiert: Date.now(), ebayBilder: [], itemId: null });
     await saveDraft(aktuell);
+    if (aktuell.video && (!aktuell.ebayVideoId || aktuell.videoShop !== aktuell.shop)) {
+      await videoZuEbay(id);
+      Object.assign(aktuell, await getDraft(id));
+    }
 
     const s = await getSettings();
     if (s.autoEinstellen && r.ki.sicherheit === "hoch" && !fehlendeAngaben(aktuell, s, { [aktuell.shop]: await getJSON(`shopdaten/${aktuell.shop}`) }).length) {

@@ -311,7 +311,13 @@ export default async (req: Request, context: Context) => {
     // Entsorgen-Liste (beendete Angebote, beide Shops)
     if (path === "/entsorgen") {
       if (m === "GET") return json((await getJSON("entsorgen")) || []);
-      if (m === "DELETE") { await setJSON("entsorgen", []); return json({ ok: true }); }
+      if (m === "DELETE") {
+        // ?itemId=… entfernt nur einen Eintrag (z. B. beendet, aber nicht zum Entsorgen)
+        const nur = url.searchParams.get("itemId");
+        const ent: any[] = (await getJSON("entsorgen")) || [];
+        await setJSON("entsorgen", nur ? ent.filter((x) => x.itemId !== nur) : []);
+        return json({ ok: true });
+      }
     }
     if (seg[0] === "alt" && isShop(seg[1])) {
       const shop = seg[1];

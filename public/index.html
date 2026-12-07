@@ -1236,6 +1236,12 @@ function bindAktionen(w, d, speichern) {
   });
 }
 
+// Wenn das Fenster wieder nach vorne kommt (z. B. nach Stunden): Listen frisch laden
+let zuletztGeladen = Date.now();
+const auffrischen = () => { if (document.visibilityState === "visible" && Date.now() - zuletztGeladen > 60_000) { zuletztGeladen = Date.now(); ladeDrafts(); } };
+document.addEventListener("visibilitychange", auffrischen);
+window.addEventListener("focus", auffrischen);
+
 // ---------- Bereit zum Einstellen ----------
 const AUSWAHL = new Set();
 function renderBereit(list) {

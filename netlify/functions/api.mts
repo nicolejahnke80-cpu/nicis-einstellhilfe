@@ -309,6 +309,8 @@ export default async (req: Request, context: Context) => {
       try { return json(await sicherheitsLabels()); } catch (e: any) { return json({ fehler: e.message }, 502); }
     }
     // Entsorgen-Liste (beendete Angebote, beide Shops)
+    // Stand der Sammel-Preisvorschläge: GET /angebote/:shop
+    if (m === "GET" && seg[0] === "angebote" && isShop(seg[1])) return json((await getJSON(`angebote/${seg[1]}`)) || {});
     if (path === "/entsorgen") {
       if (m === "GET") return json((await getJSON("entsorgen")) || []);
       if (m === "DELETE") {

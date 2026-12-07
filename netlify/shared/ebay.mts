@@ -627,6 +627,18 @@ export async function angebotAnBeobachter(shop: Shop, itemId: string, prozent: n
 }
 
 
+/** Angebote, an deren Beobachter eBay gerade ein Preisangebot zulässt */
+export async function angebotFaehig(shop: Shop) {
+  const token = await userToken(shop);
+  const ids: string[] = [];
+  for (let offset = 0; offset < 2000; offset += 200) {
+    const { data } = await rest(`/sell/negotiation/v1/find_eligible_items?limit=200&offset=${offset}`, { token });
+    for (const e of data.eligibleItems || []) ids.push(String(e.listingId));
+    if (!data.next || !(data.eligibleItems || []).length) break;
+  }
+  return ids;
+}
+
 // ---------- Produktsicherheit (GPSR): Piktogramme und Sicherheitshinweise von eBay ----------
 export async function sicherheitsLabels() {
   const cache: any = await getJSON("sicherheitslabels");

@@ -92,3 +92,4 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 ## 06.12.2026 – Genauer erkennen (eBay-Bildersuche + Websuche)
 - Vor dem Schreiben des Angebots: erkennen() – eBay Browse search_by_image mit Foto 1+2 (ähnliche Angebote) + Claude mit web_search (max 3 Suchen) bestimmt Modell/Kompatibilität/Namen (z. B. Thermomix TM5/TM6, Monster-High-Haustiere). Ergebnis geht in den Prompt und wird als d.erkennung gespeichert (Anzeige „🔎 So hat die KI den Artikel erkannt“ im Editor). Fällt die Websuche aus, nur mit eBay-Bildersuche.
 - 06.12.2026: Erkennung auch bei alten Angeboten (eBay-Fotos → base64 → erkennen()); erkannter „Suchbegriff:“ wird für Vergleichspreise genutzt.
+- 07.12.2026: Job „angebote“ (alt-ki): Preisvorschlag an alle Beobachter, bei denen eBay es erlaubt (find_eligible_items), Stand unter GET /api/angebote/:shop. DELETE /entsorgen?itemId= entfernt einen Eintrag.

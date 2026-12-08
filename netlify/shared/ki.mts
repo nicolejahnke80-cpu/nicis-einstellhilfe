@@ -87,7 +87,7 @@ export const DISCREGEL = `- DISCS (Videospiel-Discs, CDs, DVDs, Blu-rays, Hörsp
 
 /** So klingt der Zustand: wie eine Händlerin, die den Artikel in der Hand hatte – nicht wie jemand, der Fotos rät */
 export const ZUSTANDREGEL = `- ZUSTAND (Zustandsbeschreibung und Zustand in der Beschreibung): Schreibe wie Nicole, die den Artikel selbst geprüft hat – kurz, klar, sicher.
-  VERBOTEN: „auf den Fotos erkennbar/sichtbar/zu sehen“, „soweit erkennbar“, „keine groben Beschädigungen erkennbar“, „Gebrauchsspuren sind möglich“, „vermutlich“, „scheint“, „wirkt“ und jede Andeutung, dass man den Artikel nur von Fotos kennt.
+  VERBOTEN: „auf den Fotos erkennbar/sichtbar/zu sehen“, „soweit erkennbar“, „keine groben Beschädigungen erkennbar“, „Gebrauchsspuren sind möglich“, „vermutlich“, „scheint“, „wirkt“, „laut Nicole“ / „laut Verkäuferin“ (Nicoles Infos einfach als Tatsache schreiben, z. B. „getestet“) und jede Andeutung, dass man den Artikel nur von Fotos kennt.
   STATTDESSEN: Zustand in einem Wort einordnen (Sehr guter / Guter / Gebrauchter Zustand), dann nur konkrete Mängel nennen, die man sieht oder die Nicole nennt (z. B. „feine Kratzer am Gehäuse“, „Ecke leicht bestoßen“). Gibt es keine erkennbaren Mängel, einfach: „Sehr guter gebrauchter Zustand.“ Abschluss höchstens „Siehe Fotos.“
   Beispiele: „Guter gebrauchter Zustand mit leichten Gebrauchsspuren am Gehäuse. Siehe Fotos.“ · „Sehr guter gebrauchter Zustand.“ · „Gebrauchter Zustand: Kratzer auf dem Display, Batteriefach sauber. Siehe Fotos.“`;
 

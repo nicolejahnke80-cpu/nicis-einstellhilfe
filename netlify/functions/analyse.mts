@@ -53,6 +53,8 @@ export default async (req: Request) => {
         hinweis: [aktuell.hinweis, String(wunsch)].filter(Boolean).join("\n").slice(0, 4000),
         geprueft: null,
       });
+      // Nicole hat Infos gegeben → alte Rückfrage der KI ist erledigt
+      aktuell.ki = { ...(aktuell.ki || {}), hinweise: "" };
       await saveDraft(aktuell);
     } catch (e: any) {
       const aktuell: any = (await getDraft(id)) || d;

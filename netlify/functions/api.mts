@@ -178,6 +178,7 @@ export default async (req: Request, context: Context) => {
         if ("lagerplatz" in b) d.lagerplatz = lagerTag(b.lagerplatz);
         if ("menge" in b) d.menge = Math.min(Math.max(parseInt(b.menge) || 1, 1), 999);
         // Fotoanzahl nur verkleinern (wenn einzelne Fotos nicht lesbar waren)
+        if (b.frageErledigt) d.ki = { ...(d.ki || {}), hinweise: "" };
         if ("bilder" in b) d.bilder = Math.min(Number(d.bilder) || 0, Math.max(1, parseInt(b.bilder) || 1));
         await saveDraft(d);
         return json(d);

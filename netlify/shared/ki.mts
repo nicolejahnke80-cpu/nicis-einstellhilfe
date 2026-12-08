@@ -85,6 +85,9 @@ ${vorlage}
 /** Nicis feste Regel für Discs (Spiele, CDs, DVDs, Blu-rays) */
 export const DISCREGEL = `- DISCS (Videospiel-Discs, CDs, DVDs, Blu-rays, Hörspiel-CDs): NIE schreiben, dass die Disc getestet wurde, läuft, funktioniert oder „einwandfrei“ ist – weder in Titel, Zustand noch Beschreibung, auch nicht, wenn es im alten Angebot oder im Hinweis steht. Nur den sichtbaren Zustand beschreiben (z. B. „leichte Gebrauchsspuren“, „wenige feine Kratzer“, „Disc ohne sichtbare Kratzer“). Bei Discs auch NICHT nachfragen, ob sie funktionieren.`;
 
+/** Nicis Abmachung: Was sie nicht als defekt meldet, funktioniert */
+export const FUNKTIONSREGEL = `- FUNKTION: Nicole prüft ihre Artikel. Schreibt sie nichts anderes, FUNKTIONIERT der Artikel – dann bei Geräten, Elektronik, Spielzeug mit Funktion usw. klar „funktioniert einwandfrei“ bzw. „voll funktionsfähig“ schreiben (in Zustand und Beschreibung). Sätze wie „Funktion nicht geprüft“, „ungetestet“ oder Rückfragen zur Funktion sind verboten. Nur wenn Nicole sagt, dass etwas NICHT geht (z. B. „Taste A klemmt“, „Ton geht nicht“, „defekt“), genau das ehrlich in Titel, Zustand und Beschreibung nennen. „Getestet“ nur schreiben, wenn Nicole es sagt. Ausnahme Discs: siehe Disc-Regel (keine Funktionsaussagen).`;
+
 /** So klingt der Zustand: wie eine Händlerin, die den Artikel in der Hand hatte – nicht wie jemand, der Fotos rät */
 export const ZUSTANDREGEL = `- ZUSTAND (Zustandsbeschreibung und Zustand in der Beschreibung): Schreibe wie Nicole, die den Artikel selbst geprüft hat – kurz, klar, sicher.
   VERBOTEN: „auf den Fotos erkennbar/sichtbar/zu sehen“, „soweit erkennbar“, „keine groben Beschädigungen erkennbar“, „Gebrauchsspuren sind möglich“, „vermutlich“, „scheint“, „wirkt“, „laut Nicole“ / „laut Verkäuferin“ (Nicoles Infos einfach als Tatsache schreiben, z. B. „getestet“) und jede Andeutung, dass man den Artikel nur von Fotos kennt.
@@ -126,7 +129,7 @@ const ANGEBOT_TOOL: any = {
       batterie: { type: "boolean", description: "true, wenn der Artikel Batterien oder Akkus enthält oder damit betrieben wird (auch Knopfzellen, Spielmodule mit Speicherbatterie, Controller/Telefone mit Akku, elektronisches Spielzeug). Sonst false." },
       unter3: { type: "boolean", description: "true, wenn Spielzeug oder Sammelartikel mit Kleinteilen, der nicht für Kinder unter 3 Jahren geeignet ist (z. B. LEGO, Figuren, Spielmodule, Karten, Brettspiele mit Kleinteilen). Sonst false." },
       sicherheit: { type: "string", enum: ["hoch", "mittel", "niedrig"], description: "Wie sicher ist die Erkennung insgesamt?" },
-      hinweise: { type: "string", description: "Höchstens EINE kurze Rückfrage an Nicole (max. 15 Wörter), nur wenn sie für Käufer wirklich wichtig ist und auf den Fotos nicht erkennbar ist (z. B. „Funktioniert es?“). Bei Discs (Spiele, CDs, DVDs, Blu-rays) NIE nach der Funktion fragen. Sonst leer." },
+      hinweise: { type: "string", description: "Höchstens EINE kurze Rückfrage an Nicole (max. 15 Wörter), nur wenn sie für Käufer wirklich wichtig ist und auf den Fotos nicht erkennbar ist (z. B. „Ist die Anleitung dabei?“). NIE nach der Funktion fragen – Nicole sagt selbst, wenn etwas nicht geht. Bei Discs (Spiele, CDs, DVDs, Blu-rays) NIE nach der Funktion fragen. Sonst leer." },
     },
     required: ["artikel", "shop", "suchbegriff", "titel", "zustand_stufe", "zustand_text", "merkmale", "beschreibung_html", "sicherheit", "batterie", "unter3"],
   },
@@ -233,9 +236,10 @@ Grundregeln:
 ${TITELREGELN}
 ${DISCREGEL}
 ${ZUSTANDREGEL}
+${FUNKTIONSREGEL}
 - Batterie-Entsorgungshinweis und „Nicht für Kinder unter 3 Jahren“ NICHT selbst in die Beschreibung schreiben (auch nicht aus alten Angeboten übernehmen) – die werden automatisch angehängt, wenn das Kreuzchen gesetzt ist.
 - Beschreibung: Übernimm die Vorlage des gewählten Shops 1:1 in Aufbau, HTML, CSS, Farben, Überschriften und festen Textbausteinen (z. B. Versand-, Rechts- oder Grußtexte). Ersetze nur die artikelbezogenen Inhalte. Kein JavaScript, keine externen Bilder einfügen.
-- Ehrlich bleiben: Nichts behaupten, was nicht auf den Fotos zu sehen ist oder im Hinweis von Nicole steht (z. B. „getestet“, „funktioniert“, „vollständig“). Sichtbare Mängel nennen.
+- Ehrlich bleiben: Nichts erfinden (z. B. „vollständig“, „mit OVP“), was nicht zu sehen ist oder von Nicole kommt. Sichtbare Mängel nennen.
 - Sie zahlt den Versand selbst (für Käufer versandkostenfrei) – das darf in Titel/Beschreibung nur stehen, wenn es in ihrer Vorlage so steht.
 - Wenn die Fotos mehrere verschiedene Artikel zeigen, behandle sie als ein Konvolut/Set.
 
@@ -427,6 +431,7 @@ Regeln:
 - Sonst nichts erfinden.
 ${DISCREGEL}
 ${ZUSTANDREGEL}
+${FUNKTIONSREGEL}
 - Titel nur ändern, wenn der Wunsch ihn betrifft oder eine neue Info für Käufer wichtig ist (max. 80 Zeichen, Emoji-Stil beibehalten).
 
 Nicoles Infos / Wunsch:
@@ -485,7 +490,7 @@ const ALT_TOOL: any = {
       preis: { type: "number", description: "Empfohlener neuer Sofort-Kaufen-Preis in Euro (darf gleich bleiben)." },
       preis_begruendung: { type: "string", description: "1–2 Sätze, warum dieser Preis." },
       aenderungen: { type: "string", description: "Stichpunktartig in einem Satz: was wurde geändert (z. B. „Modellnummer in den Titel, ‚LESEN‘ entfernt, Preis 5 € runter“)." },
-      rueckfrage: { type: "string", description: "Höchstens EINE kurze Rückfrage an Nicole (max. 15 Wörter), nur wenn für Käufer wirklich wichtig. Bei Discs (Spiele, CDs, DVDs, Blu-rays) NIE nach der Funktion fragen. Sonst leer." },
+      rueckfrage: { type: "string", description: "Höchstens EINE kurze Rückfrage an Nicole (max. 15 Wörter), nur wenn für Käufer wirklich wichtig. NIE nach der Funktion fragen. Bei Discs (Spiele, CDs, DVDs, Blu-rays) NIE nach der Funktion fragen. Sonst leer." },
       shop_kategorie_id: { type: "string", description: "ID der passendsten Shop-Kategorie aus der Liste (genaueste Unterkategorie). Wenn die bisherige passt, dieselbe ID." },
       batterie: { type: "boolean", description: "true, wenn der Artikel Batterien oder Akkus enthält oder damit betrieben wird (auch Knopfzellen, Spielmodule mit Speicherbatterie, Akku-Geräte). Sonst false." },
       unter3: { type: "boolean", description: "true, wenn Spielzeug/Sammelartikel mit Kleinteilen, nicht für Kinder unter 3 Jahren geeignet. Sonst false." },
@@ -557,6 +562,7 @@ Regeln:
 ${TITELREGELN}
 ${DISCREGEL}
 ${ZUSTANDREGEL}
+${FUNKTIONSREGEL}
 - Batterie-Entsorgungshinweis und „Nicht für Kinder unter 3 Jahren“ NICHT selbst in die Beschreibung schreiben (auch nicht aus alten Angeboten übernehmen) – die werden automatisch angehängt, wenn das Kreuzchen gesetzt ist.
 - Beschreibung: Übernimm die Vorlage des Shops 1:1 in Aufbau, HTML, CSS, Farben, Überschriften und festen Textbausteinen (z. B. Versand-, Rechts- oder Grußtexte, Hinweise). Fülle sie mit den Inhalten aus dem alten Angebot. Alle wichtigen Infos aus der alten Beschreibung behalten (Lieferumfang, Mängel, Funktion, Maße). Kein JavaScript, keine externen Bilder.
 - Ehrlich bleiben: Nichts behaupten, was nicht im alten Angebot steht, auf den Fotos zu sehen ist oder von Nicole kommt.

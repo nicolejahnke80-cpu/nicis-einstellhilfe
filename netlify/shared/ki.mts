@@ -85,6 +85,12 @@ ${vorlage}
 /** Nicis feste Regel für Discs (Spiele, CDs, DVDs, Blu-rays) */
 export const DISCREGEL = `- DISCS (Videospiel-Discs, CDs, DVDs, Blu-rays, Hörspiel-CDs): NIE schreiben, dass die Disc getestet wurde, läuft, funktioniert oder „einwandfrei“ ist – weder in Titel, Zustand noch Beschreibung, auch nicht, wenn es im alten Angebot oder im Hinweis steht. Nur den sichtbaren Zustand beschreiben (z. B. „leichte Gebrauchsspuren“, „wenige feine Kratzer“, „Disc ohne sichtbare Kratzer“). Bei Discs auch NICHT nachfragen, ob sie funktionieren.`;
 
+/** So klingt der Zustand: wie eine Händlerin, die den Artikel in der Hand hatte – nicht wie jemand, der Fotos rät */
+export const ZUSTANDREGEL = `- ZUSTAND (Zustandsbeschreibung und Zustand in der Beschreibung): Schreibe wie Nicole, die den Artikel selbst geprüft hat – kurz, klar, sicher.
+  VERBOTEN: „auf den Fotos erkennbar/sichtbar/zu sehen“, „soweit erkennbar“, „keine groben Beschädigungen erkennbar“, „Gebrauchsspuren sind möglich“, „vermutlich“, „scheint“, „wirkt“ und jede Andeutung, dass man den Artikel nur von Fotos kennt.
+  STATTDESSEN: Zustand in einem Wort einordnen (Sehr guter / Guter / Gebrauchter Zustand), dann nur konkrete Mängel nennen, die man sieht oder die Nicole nennt (z. B. „feine Kratzer am Gehäuse“, „Ecke leicht bestoßen“). Gibt es keine erkennbaren Mängel, einfach: „Sehr guter gebrauchter Zustand.“ Abschluss höchstens „Siehe Fotos.“
+  Beispiele: „Guter gebrauchter Zustand mit leichten Gebrauchsspuren am Gehäuse. Siehe Fotos.“ · „Sehr guter gebrauchter Zustand.“ · „Gebrauchter Zustand: Kratzer auf dem Display, Batteriefach sauber. Siehe Fotos.“`;
+
 const TITELREGELN = `- Titel: max. 80 Zeichen. Emoji-Regeln des Shops beibehalten (höchstens ein Emoji, ganz vorn). Die folgenden Titelregeln haben Vorrang vor dem Stil ihrer alten Titel:
   - Aufbau: Marke → Serie/Modell → exakte Modell-, Set- oder Artikelnummer (wenn auf den Fotos lesbar oder im Hinweis genannt) → was es ist → Größe/Farbe/Plattform → Zustand und Extras (z. B. OVP, komplett, mit Anleitung, getestet – nur wenn belegt). Die Suchbegriffe, die ein Käufer eintippen würde, nach vorn.
   - Videospiele: Spielname + Konsole ausgeschrieben + Kürzel (z. B. „Super Nintendo SNES“, „Nintendo 64 N64“) + PAL + Modul/Disc + OVP/komplett/Anleitung + Erscheinungsjahr, wenn bekannt.
@@ -226,6 +232,7 @@ Grundregeln:
 - Wähle den passenden Shop anhand von „Was gehört hierher“ und ihrer Shop-Kategorien.
 ${TITELREGELN}
 ${DISCREGEL}
+${ZUSTANDREGEL}
 - Batterie-Entsorgungshinweis und „Nicht für Kinder unter 3 Jahren“ NICHT selbst in die Beschreibung schreiben (auch nicht aus alten Angeboten übernehmen) – die werden automatisch angehängt, wenn das Kreuzchen gesetzt ist.
 - Beschreibung: Übernimm die Vorlage des gewählten Shops 1:1 in Aufbau, HTML, CSS, Farben, Überschriften und festen Textbausteinen (z. B. Versand-, Rechts- oder Grußtexte). Ersetze nur die artikelbezogenen Inhalte. Kein JavaScript, keine externen Bilder einfügen.
 - Ehrlich bleiben: Nichts behaupten, was nicht auf den Fotos zu sehen ist oder im Hinweis von Nicole steht (z. B. „getestet“, „funktioniert“, „vollständig“). Sichtbare Mängel nennen.
@@ -419,6 +426,7 @@ Regeln:
 - Was Nicole sagt, gilt (z. B. „getestet, funktioniert“, „vollständig“, „mit Anleitung“). Widersprüchliche alte Aussagen (z. B. „kann nicht beurteilt werden“) entfernen.
 - Sonst nichts erfinden.
 ${DISCREGEL}
+${ZUSTANDREGEL}
 - Titel nur ändern, wenn der Wunsch ihn betrifft oder eine neue Info für Käufer wichtig ist (max. 80 Zeichen, Emoji-Stil beibehalten).
 
 Nicoles Infos / Wunsch:
@@ -548,6 +556,7 @@ Regeln:
 - Alles auf Deutsch.
 ${TITELREGELN}
 ${DISCREGEL}
+${ZUSTANDREGEL}
 - Batterie-Entsorgungshinweis und „Nicht für Kinder unter 3 Jahren“ NICHT selbst in die Beschreibung schreiben (auch nicht aus alten Angeboten übernehmen) – die werden automatisch angehängt, wenn das Kreuzchen gesetzt ist.
 - Beschreibung: Übernimm die Vorlage des Shops 1:1 in Aufbau, HTML, CSS, Farben, Überschriften und festen Textbausteinen (z. B. Versand-, Rechts- oder Grußtexte, Hinweise). Fülle sie mit den Inhalten aus dem alten Angebot. Alle wichtigen Infos aus der alten Beschreibung behalten (Lieferumfang, Mängel, Funktion, Maße). Kein JavaScript, keine externen Bilder.
 - Ehrlich bleiben: Nichts behaupten, was nicht im alten Angebot steht, auf den Fotos zu sehen ist oder von Nicole kommt.

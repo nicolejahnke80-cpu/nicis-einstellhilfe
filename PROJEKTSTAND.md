@@ -94,3 +94,4 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - 06.12.2026: Erkennung auch bei alten Angeboten (eBay-Fotos → base64 → erkennen()); erkannter „Suchbegriff:“ wird für Vergleichspreise genutzt.
 - 07.12.2026: Job „angebote“ (alt-ki): Preisvorschlag an alle Beobachter, bei denen eBay es erlaubt (find_eligible_items), Stand unter GET /api/angebote/:shop. DELETE /entsorgen?itemId= entfernt einen Eintrag.
 - 07.12.2026: Listen laden automatisch neu, wenn das Fenster wieder nach vorne kommt (visibilitychange/focus, max. 1×/Min.).
+- 08.12.2026: ZUSTANDREGEL – Zustand wie eine Händlerin schreiben, die den Artikel geprüft hat; verboten: „auf den Fotos erkennbar“, „Gebrauchsspuren möglich“, „scheint“ usw. (Analyse, Anpassen, alte Angebote).

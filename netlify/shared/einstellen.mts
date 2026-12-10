@@ -197,6 +197,11 @@ export async function einstellen(d: any, pruefen: boolean) {
       d.fehlerDetails = null;
       return d;
     }
+    // Herstellerangaben machen Ärger → ohne sie noch einmal (lieber einstellen als hängen bleiben)
+    if (d.hersteller && /hersteller|manufacturer|verantwortlich/i.test(String(e.message))) {
+      d.hersteller = null;
+      return einstellen(d, pruefen);
+    }
     throw e;
   }
   d.warnungen = warnungen.map((w: any) => w.text);

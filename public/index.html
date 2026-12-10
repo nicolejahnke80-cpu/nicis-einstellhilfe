@@ -982,6 +982,21 @@ function kartenzustandFuer(d) {
   if (/\b(excellent|\bEX\b)\b/i.test(t) && !/near ?mint|\bNM\b/i.test(t)) return "400011";
   return "400010";
 }
+// Herstellerangaben (GPSR) – nur wenn die KI sie sicher gefunden hat
+function herstellerInfo(h, art, id) {
+  if (!h) return "";
+  return `<div class="pinfo">🏭 <b>Hersteller (geht an eBay):</b> ${esc(h.name)}, ${esc(h.strasse)}, ${esc(h.plz)} ${esc(h.ort)}, ${esc(h.land)}${h.email ? ", " + esc(h.email) : ""}${h.web ? ", " + esc(h.web) : ""} · <a href="#" data-herstweg="${art}:${id}">entfernen</a></div>`;
+}
+document.addEventListener("click", async e => {
+  const a = e.target.closest("[data-herstweg]"); if (!a) return;
+  e.preventDefault();
+  const [art, id] = a.dataset.herstweg.split(":");
+  try {
+    if (art === "d") await api(`/drafts/${id}`, { method: "PUT", json: { herstellerWeg: true } });
+    else await api(`/alt/${ALT.shop}/item/${id}`, { method: "PUT", json: { herstellerWeg: true } });
+    a.closest(".pinfo").remove(); toast("Herstellerangaben entfernt.");
+  } catch (err) { toast(err.message); }
+});
 // Preis-Ampel: wie sicher ist der Preis (nur eBay-Daten)?
 const AMPEL = { gruen: "🟢", gelb: "🟡", rot: "🔴" };
 function preisInfo(pc, kurz = false) {
@@ -1117,7 +1132,7 @@ function oeffne(id) {
       </div>
       <label class="f">Titel <span class="cnt" id="cnt-${id}"></span></label>
       <input type="text" data-k="titel" value="${esc(d.titel)}" maxlength="80">
-      ${d.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(d.ki.preisBegruendung)}</div>` : ""}${preisInfo(d.preisCheck)}${d.erkennung ? `<details class="pinfo"><summary>🔎 So hat die KI den Artikel erkannt</summary><div style="white-space:pre-wrap">${esc(d.erkennung)}</div></details>` : ""}
+      ${d.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(d.ki.preisBegruendung)}</div>` : ""}${preisInfo(d.preisCheck)}${herstellerInfo(d.hersteller, "d", d.id)}${d.erkennung ? `<details class="pinfo"><summary>🔎 So hat die KI den Artikel erkannt</summary><div style="white-space:pre-wrap">${esc(d.erkennung)}</div></details>` : ""}
       ${d.ki?.vergleich?.length ? `<details><summary>Vergleichsangebote bei eBay (${d.ki.vergleich.length})</summary><div class="verg">${d.ki.vergleich.map(v => `<div><b>${euro(v.gesamt)}</b> <span class="mut">(${euro(v.preis)} + ${euro(v.versand)})</span> · ${esc(v.zustand || "")} · ${esc(v.titel)}</div>`).join("")}</div></details>` : ""}
       <div class="grid2">
         <div><label class="f">eBay-Kategorie</label><select data-k="kategorieId">${d.kategorieId ? "" : '<option value="">– bitte wählen –</option>'}${(d.kategorien || []).map(k => `<option value="${esc(k.id)}" ${k.id === d.kategorieId ? "selected" : ""}>${esc(k.pfad)}</option>`).join("")}<option value="__suche">Andere Kategorie suchen …</option></select></div>
@@ -1593,7 +1608,7 @@ function altEditor(w, id, v) {
         <div><label class="f">Preis (€) <span class="vorher" style="text-transform:none">· bisher ${euro(o.preis)}</span></label><input type="text" data-k="preis" value="${String(n.preis ?? "").replace(".", ",")}"></div>
         <div></div>
       </div>
-      ${v.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(v.ki.preisBegruendung)}</div>` : ""}${preisInfo(v.ki?.preisCheck)}${v.ki?.erkennung ? `<details class="pinfo"><summary>🔎 So hat die KI den Artikel erkannt</summary><div style="white-space:pre-wrap">${esc(v.ki.erkennung)}</div></details>` : ""}
+      ${v.ki?.preisBegruendung ? `<div class="small mut" style="margin-top:6px">💶 ${esc(v.ki.preisBegruendung)}</div>` : ""}${preisInfo(v.ki?.preisCheck)}${herstellerInfo(v.ki?.hersteller, "a", id)}${v.ki?.erkennung ? `<details class="pinfo"><summary>🔎 So hat die KI den Artikel erkannt</summary><div style="white-space:pre-wrap">${esc(v.ki.erkennung)}</div></details>` : ""}
       ${v.ki?.vergleich?.length ? `<details><summary>Vergleichsangebote bei eBay (${v.ki.vergleich.length})</summary><div class="verg">${v.ki.vergleich.map(x => `<div><b>${euro(x.gesamt)}</b> <span class="mut">(${euro(x.preis)} + ${euro(x.versand)})</span> · ${esc(x.zustand || "")} · ${esc(x.titel)}</div>`).join("")}</div></details>` : ""}
       <label class="f">Shop-Kategorie ${o.shopKategorieId && n.shopKategorieId !== o.shopKategorieId ? `<span class="vorher" style="text-transform:none">· bisher ${esc(katName(ALT.shop, o.shopKategorieId) || "keine / Oberkategorie")}</span>` : ""}</label>
       <select data-k="shopKategorieId"><option value="">– keine –</option>${(SKATS[ALT.shop] || []).map(k => `<option value="${esc(k.id)}" ${k.id === (n.shopKategorieId || o.shopKategorieId) ? "selected" : ""}>${esc(k.pfad)}</option>`).join("")}</select>

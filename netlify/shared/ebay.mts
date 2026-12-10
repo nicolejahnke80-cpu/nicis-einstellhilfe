@@ -655,8 +655,20 @@ export async function sicherheitsLabels() {
 }
 
 /** XML für Item.Regulatory – nur wenn etwas angekreuzt ist */
-export function produktsicherheitXml(statements: string[], piktogramme: string[]) {
+export function produktsicherheitXml(statements: string[], piktogramme: string[], hersteller?: any) {
   const st = statements.filter(Boolean), pk = piktogramme.filter(Boolean);
-  if (!st.length && !pk.length) return "";
-  return `<Regulatory><ProductSafety>${pk.length ? `<Pictograms>${pk.map((x) => `<Pictogram>${esc(x)}</Pictogram>`).join("")}</Pictograms>` : ""}${st.length ? `<Statements>${st.map((x) => `<Statement>${esc(x)}</Statement>`).join("")}</Statements>` : ""}</ProductSafety></Regulatory>`;
+  const h = herstellerGueltig(hersteller) ? hersteller : null;
+  if (!st.length && !pk.length && !h) return "";
+  const sicherheit = st.length || pk.length
+    ? `<ProductSafety>${pk.length ? `<Pictograms>${pk.map((x) => `<Pictogram>${esc(x)}</Pictogram>`).join("")}</Pictograms>` : ""}${st.length ? `<Statements>${st.map((x) => `<Statement>${esc(x)}</Statement>`).join("")}</Statements>` : ""}</ProductSafety>`
+    : "";
+  const herst = h
+    ? `<Manufacturer><CompanyName>${esc(h.name)}</CompanyName><Street1>${esc(h.strasse)}</Street1><CityName>${esc(h.ort)}</CityName><PostalCode>${esc(h.plz)}</PostalCode><Country>${esc(h.land)}</Country>${h.email ? `<Email>${esc(h.email)}</Email>` : ""}${h.web ? `<ContactURL>${esc(h.web)}</ContactURL>` : ""}</Manufacturer>`
+    : "";
+  return `<Regulatory>${herst}${sicherheit}</Regulatory>`;
+}
+
+/** Herstellerangaben nur, wenn sie vollständig sind (Name, Anschrift, Land, E-Mail oder Website) */
+export function herstellerGueltig(h: any) {
+  return !!(h && h.name && h.strasse && h.plz && h.ort && /^[A-Z]{2}$/.test(String(h.land || "")) && (h.email || h.web));
 }

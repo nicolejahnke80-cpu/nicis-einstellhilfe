@@ -1,5 +1,5 @@
 import { db, getJSON, getSettings, imgKey, type Shop } from "./store.mts";
-import { bildSuche, kategorieVorschlaege, merkmaleFuer, vergleichsAngebote, zustaendeFuer } from "./ebay.mts";
+import { bildSuche, herstellerGueltig, kategorieVorschlaege, merkmaleFuer, vergleichsAngebote, zustaendeFuer } from "./ebay.mts";
 import { alleEigenenVerkaeufe, PREISREGEL, preisAmpel, preisDaten, preisText } from "./preise.mts";
 
 const MODELL = () => Netlify.env.get("KI_MODELL") || "claude-sonnet-5-5";
@@ -187,6 +187,15 @@ async function brickognize(b64: string) {
  * 2. Websuche (z. B. „für welches Thermomix-Modell?“, „wie heißen die Monster-High-Haustiere?“)
  * Gibt einen kurzen Text zurück; bei Fehlern leer (Analyse läuft trotzdem weiter).
  */
+/** „Hersteller-EU: …“-Zeile aus der Erkennung lesen; nur vollständige Angaben */
+export function herstellerAus(text: string) {
+  const m = String(text || "").match(/Hersteller-EU:\s*„?([^“\n]+)/i);
+  if (!m || /unbekannt/i.test(m[1])) return null;
+  const [name, strasse, plz, ort, land, email, web] = m[1].split("|").map((x) => x.trim().replace(/[*_`]/g, ""));
+  const h = { name, strasse, plz, ort, land: String(land || "").toUpperCase(), email: /@/.test(email || "") ? email : "", web: /^https?:\/\//i.test(web || "") ? web : /^https?:\/\//i.test(email || "") ? email : "" };
+  return herstellerGueltig(h) ? h : null;
+}
+
 async function erkennen(client: any, bilder: any[], hinweis: string) {
   const treffer = await bildSuche(bilder[0].source.data).catch(() => [] as any[]);
   const zweit = bilder[1] ? await bildSuche(bilder[1].source.data).catch(() => [] as any[]) : [];
@@ -201,6 +210,9 @@ ${hinweis ? `Hinweis von Nicole: ${hinweis}\n` : ""}
 ${ebayText || "(keine)"}
 
 Nutze die Websuche, um die Bestimmung zu prüfen (gezielt, höchstens 3 Suchen). Antworte danach in höchstens 8 kurzen Zeilen auf Deutsch: was es genau ist, Modell/Kompatibilität, Namen, und wie sicher (sicher / wahrscheinlich / unsicher). Keine Preise.
+Vorletzte Zeile (Produktsicherheit/GPSR): Wenn eine Marke/ein Hersteller sicher erkennbar ist UND du die offizielle Herstelleranschrift in der EU aus einer verlässlichen Quelle (Impressum/Kontaktseite des Herstellers) per Websuche gefunden hast, genau so:
+„Hersteller-EU: Firmenname | Straße Hausnummer | PLZ | Ort | Ländercode (2 Buchstaben) | E-Mail | Website“ (E-Mail oder Website darf leer bleiben, aber nicht beides).
+Sonst – unsicher, nicht gefunden, kein Hersteller erkennbar – genau: „Hersteller-EU: unbekannt“. NIE raten oder erfinden.
 Letzte Zeile genau so: „Suchbegriff: <bester eBay-Suchbegriff für genau diesen Artikel, 3–7 Wörter>“`;
   const basis = { model: MODELL(), max_tokens: 2000, messages: [{ role: "user", content: [...bilder.slice(0, 4), { type: "text", text: frage }] }] };
   let m: any;
@@ -385,6 +397,7 @@ ${vergText || "(keine gefunden)"}`,
     preis: endPreis,
     preisCheck: preisAmpel(pd, endPreis),
     erkennung: erkannt,
+    hersteller: herstellerAus(erkannt),
     ki: {
       artikel: a.artikel,
       suchbegriff: a.suchbegriff,
@@ -620,6 +633,7 @@ Antworte ausschließlich über das Werkzeug angebot_ueberarbeitet.`;
     preis: Number(a.preis) || o.preis,
     preisCheck: preisAmpel(pd, Number(a.preis) || o.preis),
     erkennung: erkannt,
+    hersteller: herstellerAus(erkannt),
     preisBegruendung: a.preis_begruendung || "",
     aenderungen: a.aenderungen || "",
     rueckfrage: a.rueckfrage || "",

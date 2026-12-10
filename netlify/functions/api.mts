@@ -179,6 +179,7 @@ export default async (req: Request, context: Context) => {
         if ("menge" in b) d.menge = Math.min(Math.max(parseInt(b.menge) || 1, 1), 999);
         // Fotoanzahl nur verkleinern (wenn einzelne Fotos nicht lesbar waren)
         if (b.frageErledigt) d.ki = { ...(d.ki || {}), hinweise: "" };
+        if (b.herstellerWeg) d.hersteller = null;
         if ("bilder" in b) d.bilder = Math.min(Number(d.bilder) || 0, Math.max(1, parseInt(b.bilder) || 1));
         await saveDraft(d);
         return json(d);
@@ -358,6 +359,7 @@ export default async (req: Request, context: Context) => {
           if ("preis" in b) v.neu.preis = Number(String(b.preis).replace(",", ".")) || 0;
           if (Array.isArray(b.bilder)) v.neu.bilder = b.bilder.map(String).filter((x: string) => /^https:\/\//.test(x)).slice(0, 24);
           if ("abgehakt" in b) v.abgehakt = !!b.abgehakt;
+          if (b.herstellerWeg && v.ki) v.ki.hersteller = null;
           // nach einer Änderung ist eine alte eBay-Fehlermeldung nicht mehr aktuell
           if (["titel", "preis", "zustandText", "beschreibung", "bilder"].some((k) => k in b)) v.fehler = "";
           // Kreuzchen: einmal von Hand gesetzt, überschreibt die KI sie nicht mehr
@@ -391,7 +393,7 @@ export default async (req: Request, context: Context) => {
               zustandText: (n.zustandText || "") !== (o.zustandText || "") ? n.zustandText : undefined,
               zustandId: o.zustandId,
               bilder: bilderNeu ? n.bilder : undefined,
-              sicherheitXml: sicherheitFuer(flags, s) || undefined,
+              sicherheitXml: sicherheitFuer(flags, s, v.ki?.hersteller) || undefined,
               shopKategorieId: n.shopKategorieId && n.shopKategorieId !== o.shopKategorieId ? n.shopKategorieId : undefined,
             });
             const stand: any = (await getJSON(standKey(shop))) || {};

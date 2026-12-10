@@ -87,11 +87,12 @@ export function mitPflichthinweisen(html: string, f: { batterie?: boolean; u3?: 
 export const hinweisFlags = (d: any) => ({ batterie: d.batterie ?? d.shop === "nicideen", u3: d.u3 ?? d.shop === "nicideen" });
 
 /** eBay-Produktsicherheit passend zu den Kreuzchen */
-export function sicherheitFuer(f: { batterie?: boolean; u3?: boolean }, s: any) {
+export function sicherheitFuer(f: { batterie?: boolean; u3?: boolean }, s: any, hersteller?: any) {
   const h = s.hinweise || {};
   return produktsicherheitXml(
     [f.u3 ? h.u3Statement : "", f.batterie ? h.batterieStatement : ""],
-    [f.u3 ? h.u3Piktogramm : ""]
+    [f.u3 ? h.u3Piktogramm : ""],
+    hersteller
   );
 }
 
@@ -148,7 +149,7 @@ ${d.shopKategorieId ? `<Storefront><StoreCategoryID>${esc(d.shopKategorieId)}</S
 ${merkmale ? `<ItemSpecifics>${merkmale}</ItemSpecifics>` : ""}
 ${d.ean ? `<ProductListingDetails><EAN>${esc(d.ean)}</EAN></ProductListingDetails>` : ""}
 ${s.preisvorschlagErlauben ? `<BestOfferDetails><BestOfferEnabled>true</BestOfferEnabled></BestOfferDetails>` : ""}
-${sicherheitFuer(hinweisFlags(d), s)}
+${sicherheitFuer(hinweisFlags(d), s, d.hersteller)}
 </Item>`;
 }
 

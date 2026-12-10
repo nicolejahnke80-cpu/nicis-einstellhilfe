@@ -96,3 +96,8 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - 07.12.2026: Listen laden automatisch neu, wenn das Fenster wieder nach vorne kommt (visibilitychange/focus, max. 1×/Min.).
 - 08.12.2026: ZUSTANDREGEL – Zustand wie eine Händlerin schreiben, die den Artikel geprüft hat; verboten: „auf den Fotos erkennbar“, „Gebrauchsspuren möglich“, „scheint“ usw. (Analyse, Anpassen, alte Angebote).
 - 08.12.2026: FUNKTIONSREGEL – Abmachung mit Nici: Was sie nicht als defekt meldet, funktioniert („funktioniert einwandfrei“); keine Funktions-Rückfragen, kein „ungetestet“. Defekte nennt sie selbst. Discs weiter ohne Funktionsaussage.
+
+## 10.12.2026 – Herstellerangaben (GPSR), kein CE-Piktogramm
+- erkennen() liefert zusätzlich „Hersteller-EU: Name | Straße | PLZ | Ort | Land | E-Mail | Web“ nur bei per Websuche gefundener offizieller Anschrift, sonst „unbekannt“ (nie raten). herstellerAus() → d.hersteller / v.ki.hersteller, nur wenn vollständig (herstellerGueltig).
+- produktsicherheitXml schickt <Regulatory><Manufacturer> mit; Anzeige „🏭 Hersteller (geht an eBay)“ mit „entfernen“ (PUT herstellerWeg).
+- CE-Piktogramm EBPSP201 wird bewusst NICHT gesetzt (Händlerbund: Abmahnrisiko, Werbung mit Selbstverständlichkeit).

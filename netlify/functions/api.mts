@@ -21,7 +21,7 @@ const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 const EDITIERBAR = [
   "shop", "titel", "preis", "kategorieId", "shopKategorieId", "zustandId", "zustandText", "merkmale", "ean",
-  "beschreibung", "hinweis", "shopWunsch", "preisWunsch", "kategorien", "status", "abgehakt", "lagerplatz", "menge", "gewicht", "batterie", "u3", "kartenzustand", "video",
+  "beschreibung", "hinweis", "shopWunsch", "preisWunsch", "kategorien", "status", "abgehakt", "lagerplatz", "menge", "gewicht", "groesse", "batterie", "u3", "kartenzustand", "video",
 ];
 
 function seite(titel: string, text: string) {
@@ -162,6 +162,7 @@ export default async (req: Request, context: Context) => {
         lagerplatz: lagerTag(b.lagerplatz),
         menge: Math.min(Math.max(parseInt(b.menge) || 1, 1), 999),
         gewicht: Math.min(Math.max(parseInt(String(b.gewicht ?? "").replace(/[^0-9]/g, "")) || 0, 0), 31500),
+        groesse: ["brief", "klein", "paket"].includes(b.groesse) ? b.groesse : "",
       };
       await saveDraft(d);
       return json(d);
@@ -178,6 +179,7 @@ export default async (req: Request, context: Context) => {
         if ("preis" in b) d.preis = Number(String(b.preis).replace(",", ".")) || 0;
         if ("lagerplatz" in b) d.lagerplatz = lagerTag(b.lagerplatz);
         if ("menge" in b) d.menge = Math.min(Math.max(parseInt(b.menge) || 1, 1), 999);
+        if ("groesse" in b) d.groesse = ["brief", "klein", "paket"].includes(b.groesse) ? b.groesse : "";
         if ("gewicht" in b) d.gewicht = Math.min(Math.max(parseInt(String(b.gewicht ?? "").replace(/[^0-9]/g, "")) || 0, 0), 31500);
         // Fotoanzahl nur verkleinern (wenn einzelne Fotos nicht lesbar waren)
         if (b.frageErledigt) d.ki = { ...(d.ki || {}), hinweise: "" };

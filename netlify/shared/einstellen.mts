@@ -115,6 +115,14 @@ export function merkmalWerte(name: string, werte: any, aspekt?: any) {
   return vals;
 }
 
+/** Gewicht + Größe (Brief/Kleinpaket/Paket als Maße) – das Versandprogramm liest das bei der Bestellung aus. */
+const MASSE: Record<string, [number, number, number]> = { brief: [23, 16, 2], klein: [35, 25, 8], paket: [40, 30, 15] };
+function paketAngaben(d: any) {
+  const g = Number(d.gewicht) || 0, m = MASSE[d.groesse];
+  if (!g && !m) return "";
+  return `<ShippingPackageDetails>${m ? `<MeasurementUnit>Metric</MeasurementUnit><PackageDepth unit="cm">${m[2]}</PackageDepth><PackageLength unit="cm">${m[0]}</PackageLength><PackageWidth unit="cm">${m[1]}</PackageWidth>` : ""}${g ? `<WeightMajor unit="kg">${Math.floor(g / 1000)}</WeightMajor><WeightMinor unit="gm">${g % 1000}</WeightMinor>` : ""}</ShippingPackageDetails>`;
+}
+
 function itemXml(d: any, s: any, aspekte: any[] = []) {
   const p = s.shops[d.shop].profile;
   const nachName = new Map(aspekte.map((a: any) => [String(a.name).toLowerCase(), a]));
@@ -138,7 +146,7 @@ ${String(d.zustandId) === "4000" && (d.kategorien || []).find((k: any) => k.id =
 <PostalCode>${esc(s.standort.plz)}</PostalCode>${s.standort.ort ? `<Location>${esc(s.standort.ort)}</Location>` : ""}
 <ListingDuration>GTC</ListingDuration><ListingType>FixedPriceItem</ListingType><Quantity>${Math.max(1, parseInt(d.menge) || 1)}</Quantity>
 <SKU>${esc(d.lagerplatz || d.id)}</SKU>
-${Number(d.gewicht) > 0 ? `<ShippingPackageDetails><WeightMajor unit="kg">${Math.floor(Number(d.gewicht) / 1000)}</WeightMajor><WeightMinor unit="gm">${Number(d.gewicht) % 1000}</WeightMinor></ShippingPackageDetails>` : ""}
+${paketAngaben(d)}
 <PictureDetails>${(d.ebayBilder || []).map((u: string) => `<PictureURL>${esc(u)}</PictureURL>`).join("")}</PictureDetails>
 ${d.ebayVideoId && d.videoShop === d.shop && d.videoStatus === "LIVE" ? `<VideoDetails><VideoID>${esc(d.ebayVideoId)}</VideoID></VideoDetails>` : ""}
 <SellerProfiles>

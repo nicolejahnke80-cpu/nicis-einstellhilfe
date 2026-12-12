@@ -576,7 +576,7 @@ const nurBilder = files => files.filter(f => f && (f.type.startsWith("image/") |
 function neuerArtikel(files, name = "") {
   files = nurBilder(files).slice(0, 24);
   if (!files.length) return;
-  neue.push({ id: Math.random().toString(36).slice(2), name, files, haupt: 0, hinweis: "", shopWunsch: "auto", preisWunsch: "", lagerplatz: "", menge: 1, gewicht: "", lego: false, video: null, urls: files.map(f => URL.createObjectURL(f)) });
+  neue.push({ id: Math.random().toString(36).slice(2), name, files, haupt: 0, hinweis: "", shopWunsch: "auto", preisWunsch: "", lagerplatz: "", menge: 1, gewicht: "", groesse: "", lego: false, video: null, urls: files.map(f => URL.createObjectURL(f)) });
   aktiv = neue.length - 1; neuerFaellig = false;
   neue.forEach(x => x.geaendert ||= Date.now());
 }
@@ -635,7 +635,7 @@ function merkeNeue() {
   clearTimeout(merkT);
   merkT = setTimeout(async () => {
     try {
-      const daten = neue.filter(a => !a.status).map(({ id, name, files, haupt, hinweis, shopWunsch, preisWunsch, lagerplatz, menge, gewicht, lego }) => ({ id, name, files, haupt, hinweis, shopWunsch, preisWunsch, lagerplatz, menge, gewicht, lego }));
+      const daten = neue.filter(a => !a.status).map(({ id, name, files, haupt, hinweis, shopWunsch, preisWunsch, lagerplatz, menge, gewicht, groesse, lego }) => ({ id, name, files, haupt, hinweis, shopWunsch, preisWunsch, lagerplatz, menge, gewicht, groesse, lego }));
       const db = await NEU_DB(); db.transaction("neu", "readwrite").objectStore("neu").put(daten, "liste");
     } catch {}
   }, 500);
@@ -682,7 +682,7 @@ function renderNeu() {
           <div><label class="f">Stückzahl</label><input type="number" min="1" max="999" data-f="menge" value="${a.menge || 1}"></div>
         </div>
         <label class="f">Gewicht in Gramm (gewogen, mit Verpackung)</label>
-        <input type="number" min="0" max="31500" data-f="gewicht" placeholder="z. B. 350" value="${esc(a.gewicht || "")}">
+        <div class="grid2" style="gap:10px"><input type="number" min="0" max="31500" data-f="gewicht" placeholder="z. B. 350" value="${esc(a.gewicht || "")}"><select data-f="groesse"><option value="" ${a.groesse === "" ? "selected" : ""}>Größe: ?</option><option value="brief" ${a.groesse === "brief" ? "selected" : ""}>passt in Brief</option><option value="klein" ${a.groesse === "klein" ? "selected" : ""}>passt ins Kleinpaket</option><option value="paket" ${a.groesse === "paket" ? "selected" : ""}>nur Paket</option></select></div>
       </div>
     </div>`).reverse().join(""); // neuester Artikel oben
   $("#neuAktion").classList.toggle("hidden", !neue.length);
@@ -801,7 +801,7 @@ async function artikelStarten(a) {
   try {
     const files = [a.files[a.haupt], ...a.files.filter((_, i) => i !== a.haupt)];
     a.status = "lädt Fotos hoch …"; renderNeu();
-    d = await api("/drafts", { method: "POST", json: { bilder: files.length, name: a.name, hinweis: a.hinweis, shopWunsch: a.shopWunsch, preisWunsch: a.preisWunsch, lagerplatz: a.lagerplatz, menge: a.menge, gewicht: a.gewicht, lego: a.lego } });
+    d = await api("/drafts", { method: "POST", json: { bilder: files.length, name: a.name, hinweis: a.hinweis, shopWunsch: a.shopWunsch, preisWunsch: a.preisWunsch, lagerplatz: a.lagerplatz, menge: a.menge, gewicht: a.gewicht, groesse: a.groesse, lego: a.lego } });
     // Fotos der Reihe nach lesen (Titelbild bleibt vorne); nicht lesbare Fotos werden übersprungen
     const kaputt = [];
     let fertig = 0, pos = 0;
@@ -1023,6 +1023,7 @@ function pruefKarte(d) {
             <input type="text" class="preis" style="width:70px" data-q="lagerplatz" placeholder="Lager #" title="Lagerplatz, z. B. 17 – kommt ans Ende des Titels und als Bestandseinheit" value="${esc(d.lagerplatz || "")}">
             <input type="number" class="preis" style="width:70px" min="1" max="999" data-q="menge" title="Stückzahl" value="${d.menge || 1}"><span class="small mut">Stk.</span>
             <input type="number" class="preis" style="width:70px" min="0" max="31500" data-q="gewicht" placeholder="Gramm" title="Gewicht in Gramm (mit Verpackung) – für den Versand" value="${d.gewicht || ""}"><span class="small mut">g</span>
+            <select class="shopsel" data-q="groesse" title="Passt der Artikel in einen Brief oder ins Kleinpaket?"><option value="" ${(d.groesse || "") === "" ? "selected" : ""}>Größe: ?</option><option value="brief" ${(d.groesse || "") === "brief" ? "selected" : ""}>passt in Brief</option><option value="klein" ${(d.groesse || "") === "klein" ? "selected" : ""}>passt ins Kleinpaket</option><option value="paket" ${(d.groesse || "") === "paket" ? "selected" : ""}>nur Paket</option></select>
             <select class="shopsel" data-q="shop">${["nicideen", "wonderland"].map(s => `<option value="${s}" ${d.shop === s ? "selected" : ""}>${SHOPNAME[s]}</option>`).join("")}</select>
             <span class="kat">${esc(katKurz)}${skat ? " · Shop: " + esc(skat.pfad.split(" > ").pop()) : ""}</span>
           </div>
@@ -1149,6 +1150,7 @@ function oeffne(id) {
         <div><label class="f">Lagerplatz #</label><input type="text" data-k="lagerplatz" placeholder="z. B. 17" value="${esc(d.lagerplatz || "")}"></div>
         <div><label class="f">Stückzahl</label><input type="number" min="1" max="999" data-k="menge" value="${d.menge || 1}"></div>
         <div><label class="f">Gewicht in Gramm</label><input type="number" min="0" max="31500" data-k="gewicht" placeholder="mit Verpackung, z. B. 350" value="${d.gewicht || ""}"></div>
+        <div><label class="f">Größe beim Versand</label><select data-k="groesse"><option value="" ${(d.groesse || "") === "" ? "selected" : ""}>Größe: ?</option><option value="brief" ${(d.groesse || "") === "brief" ? "selected" : ""}>passt in Brief</option><option value="klein" ${(d.groesse || "") === "klein" ? "selected" : ""}>passt ins Kleinpaket</option><option value="paket" ${(d.groesse || "") === "paket" ? "selected" : ""}>nur Paket</option></select></div>
       </div>
       ${hinweisKreuze(d.batterie ?? d.shop === "nicideen", d.u3 ?? d.shop === "nicideen", "Werden beim Einstellen unten an die Beschreibung angehängt und bei eBay unter „Produktsicherheit“ angekreuzt.")}
       <label class="f">Zustandsbeschreibung</label>

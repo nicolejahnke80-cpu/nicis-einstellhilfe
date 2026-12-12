@@ -138,6 +138,7 @@ ${String(d.zustandId) === "4000" && (d.kategorien || []).find((k: any) => k.id =
 <PostalCode>${esc(s.standort.plz)}</PostalCode>${s.standort.ort ? `<Location>${esc(s.standort.ort)}</Location>` : ""}
 <ListingDuration>GTC</ListingDuration><ListingType>FixedPriceItem</ListingType><Quantity>${Math.max(1, parseInt(d.menge) || 1)}</Quantity>
 <SKU>${esc(d.lagerplatz || d.id)}</SKU>
+${Number(d.gewicht) > 0 ? `<ShippingPackageDetails><WeightMajor unit="kg">${Math.floor(Number(d.gewicht) / 1000)}</WeightMajor><WeightMinor unit="gm">${Number(d.gewicht) % 1000}</WeightMinor></ShippingPackageDetails>` : ""}
 <PictureDetails>${(d.ebayBilder || []).map((u: string) => `<PictureURL>${esc(u)}</PictureURL>`).join("")}</PictureDetails>
 ${d.ebayVideoId && d.videoShop === d.shop && d.videoStatus === "LIVE" ? `<VideoDetails><VideoID>${esc(d.ebayVideoId)}</VideoID></VideoDetails>` : ""}
 <SellerProfiles>

@@ -101,3 +101,6 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - erkennen() liefert zusätzlich „Hersteller-EU: Name | Straße | PLZ | Ort | Land | E-Mail | Web“ nur bei per Websuche gefundener offizieller Anschrift, sonst „unbekannt“ (nie raten). herstellerAus() → d.hersteller / v.ki.hersteller, nur wenn vollständig (herstellerGueltig).
 - produktsicherheitXml schickt <Regulatory><Manufacturer> mit; Anzeige „🏭 Hersteller (geht an eBay)“ mit „entfernen“ (PUT herstellerWeg).
 - CE-Piktogramm EBPSP201 wird bewusst NICHT gesetzt (Händlerbund: Abmahnrisiko, Werbung mit Selbstverständlichkeit).
+
+## 12.12.2026 – Gewicht
+- Neues Feld „Gewicht in Gramm“ (mit Verpackung) bei Neue Artikel, in der Entwurfsliste (neben Stückzahl) und in den Entwurf-Details. Gespeichert als `gewicht` (0–31500), beim Einstellen als `ShippingPackageDetails` (WeightMajor kg / WeightMinor gm) an eBay. Das Rechnungs-/Versandprogramm in „Buchhaltung Neu“ soll dieses Gewicht später für den Paketvorschlag lesen.

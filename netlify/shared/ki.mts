@@ -94,7 +94,7 @@ export const ZUSTANDREGEL = `- ZUSTAND (Zustandsbeschreibung und Zustand in der 
   STATTDESSEN: Zustand in einem Wort einordnen (Sehr guter / Guter / Gebrauchter Zustand), dann nur konkrete Mängel nennen, die man sieht oder die Nicole nennt (z. B. „feine Kratzer am Gehäuse“, „Ecke leicht bestoßen“). Gibt es keine erkennbaren Mängel, einfach: „Sehr guter gebrauchter Zustand.“ Abschluss höchstens „Siehe Fotos.“
   Beispiele: „Guter gebrauchter Zustand mit leichten Gebrauchsspuren am Gehäuse. Siehe Fotos.“ · „Sehr guter gebrauchter Zustand.“ · „Gebrauchter Zustand: Kratzer auf dem Display, Batteriefach sauber. Siehe Fotos.“`;
 
-const TITELREGELN = `- Titel: max. 80 Zeichen. Emoji-Regeln des Shops beibehalten (höchstens ein Emoji, ganz vorn). Die folgenden Titelregeln haben Vorrang vor dem Stil ihrer alten Titel:
+const TITELREGELN = `- Titel: höchstens 74 Zeichen (das Emoji zählt wie 2 Zeichen; hinten kommt automatisch noch der Lagerplatz wie „ #12“ dazu, eBay erlaubt insgesamt 80). Emoji-Regeln des Shops beibehalten (höchstens ein Emoji, ganz vorn). Die folgenden Titelregeln haben Vorrang vor dem Stil ihrer alten Titel:
   - Aufbau: Marke → Serie/Modell → exakte Modell-, Set- oder Artikelnummer (wenn auf den Fotos lesbar oder im Hinweis genannt) → was es ist → Größe/Farbe/Plattform → Zustand und Extras (z. B. OVP, komplett, mit Anleitung, getestet – nur wenn belegt). Die Suchbegriffe, die ein Käufer eintippen würde, nach vorn.
   - Videospiele: Spielname + Konsole ausgeschrieben + Kürzel (z. B. „Super Nintendo SNES“, „Nintendo 64 N64“) + PAL + Modul/Disc + OVP/komplett/Anleitung + Erscheinungsjahr, wenn bekannt.
   - Sammelkarten: Name + Set + Kartennummer + Seltenheit + Sprache + Zustand (z. B. NM).
@@ -114,7 +114,7 @@ const ANGEBOT_TOOL: any = {
       artikel: { type: "string", description: "Was genau ist das? Marke, Modell, Plattform, Edition, Region, Anzahl – so präzise wie auf den Fotos erkennbar." },
       shop: { type: "string", enum: ["nicideen", "wonderland"] },
       suchbegriff: { type: "string", description: "Kurzer eBay-Suchbegriff (2–6 Wörter) zum Finden der eBay-Kategorie und vergleichbarer Angebote, ohne Emojis und Füllwörter." },
-      titel: { type: "string", description: "eBay-Titel, höchstens 80 Zeichen (Emojis zählen mit), im Stil ihrer Titel." },
+      titel: { type: "string", description: "eBay-Titel, höchstens 74 Zeichen (Emoji zählt wie 2; Lagerplatz kommt später dazu), im Stil ihrer Titel." },
       shop_kategorie_id: { type: "string", description: "ID aus der Liste der Shop-Kategorien des gewählten Shops. Immer die genaueste passende Unterkategorie wählen (z. B. Nintendo > Game Boy statt nur Nintendo). Nur leer lassen, wenn wirklich keine passt." },
       zustand_stufe: { type: "string", enum: ["neu", "neu_sonstige", "wie_neu", "sehr_gut", "gut", "akzeptabel", "defekt"] },
       zustand_text: { type: "string", description: "Ehrliche, kurze Zustandsbeschreibung (max. 1000 Zeichen) – nur was auf den Fotos sichtbar ist oder im Hinweis steht." },
@@ -415,7 +415,7 @@ const ANPASSEN_TOOL: any = {
   input_schema: {
     type: "object",
     properties: {
-      titel: { type: "string", description: "Titel (max. 80 Zeichen). Unverändert lassen, wenn der Wunsch ihn nicht betrifft." },
+      titel: { type: "string", description: "Titel (max. 74 Zeichen, Emoji zählt wie 2). Unverändert lassen, wenn der Wunsch ihn nicht betrifft." },
       zustand_text: { type: "string", description: "Zustandsbeschreibung (max. 1000 Zeichen)." },
       beschreibung_html: { type: "string", description: "Komplette Beschreibung als HTML – Aufbau, Design, Farben und feste Textbausteine exakt beibehalten." },
       merkmale: { type: "object", description: "Nur Merkmale, die sich durch die neuen Infos ändern (Name → Wert). Sonst leer.", additionalProperties: { type: "string" } },
@@ -445,7 +445,7 @@ Regeln:
 ${DISCREGEL}
 ${ZUSTANDREGEL}
 ${FUNKTIONSREGEL}
-- Titel nur ändern, wenn der Wunsch ihn betrifft oder eine neue Info für Käufer wichtig ist (max. 80 Zeichen, Emoji-Stil beibehalten).
+- Titel nur ändern, wenn der Wunsch ihn betrifft oder eine neue Info für Käufer wichtig ist (max. 74 Zeichen, Emoji zählt wie 2, Emoji-Stil beibehalten).
 
 Nicoles Infos / Wunsch:
 ${wunsch}
@@ -497,7 +497,7 @@ const ALT_TOOL: any = {
   input_schema: {
     type: "object",
     properties: {
-      titel: { type: "string", description: "Neuer Titel nach den Titelregeln (max. 80 Zeichen, ohne #-Lagerplatz)." },
+      titel: { type: "string", description: "Neuer Titel nach den Titelregeln (max. 74 Zeichen, Emoji zählt wie 2, ohne #-Lagerplatz)." },
       zustand_text: { type: "string", description: "Ehrliche Zustandsbeschreibung (max. 1000 Zeichen), aus dem alten Angebot übernommen und verbessert." },
       beschreibung_html: { type: "string", description: "Komplette neue Beschreibung als HTML nach der Vorlage des Shops." },
       preis: { type: "number", description: "Empfohlener neuer Sofort-Kaufen-Preis in Euro (darf gleich bleiben)." },

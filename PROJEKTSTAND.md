@@ -105,3 +105,6 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 ## 12.12.2026 – Gewicht
 - Neues Feld „Gewicht in Gramm“ (mit Verpackung) bei Neue Artikel, in der Entwurfsliste (neben Stückzahl) und in den Entwurf-Details. Gespeichert als `gewicht` (0–31500), beim Einstellen als `ShippingPackageDetails` (WeightMajor kg / WeightMinor gm) an eBay. Das Rechnungs-/Versandprogramm in „Buchhaltung Neu“ soll dieses Gewicht später für den Paketvorschlag lesen.
 - 12.12.2026: Auswahl „Größe beim Versand“ (passt in Brief / passt ins Kleinpaket / nur Paket) neben dem Gewicht, Feld `groesse` (brief|klein|paket). Wird als Paketmaße an eBay geschickt (Brief 23×16×2, Kleinpaket 35×25×8, Paket 40×30×15 cm, `paketAngaben()` in einstellen.mts); das Versandprogramm erkennt daran die Größe.
+
+## 13.12.2026 – Titellänge wie eBay zählt
+- eBay zählt wie JS .length (Emoji = 2). titelMitLager (Server + Browser) misst jetzt so, kürzt ganze Wörter und lässt kein „mit/und/+“ am Ende stehen. Zähler im Editor inkl. Lagerplatz. KI-Prompts: Titel max. 74 Zeichen (Platz für „ #Lager“).

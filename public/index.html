@@ -1017,7 +1017,7 @@ function pruefKarte(d) {
       <div class="pz">
         <img src="${d.bilder ? bildUrl(d, 0) : ""}" loading="lazy" data-open="${d.id}" title="Details öffnen">
         <div>
-          <div class="tz"><input type="text" data-q="titel" value="${esc(d.titel)}" maxlength="80"><span class="small mut" data-cnt>${[...(d.titel || "")].length}/80</span></div>
+          <div class="tz"><input type="text" data-q="titel" value="${esc(d.titel)}" maxlength="80"><span class="small mut" data-cnt>${(d.titel || "").length + (d.lagerplatz ? String(d.lagerplatz).length + 1 : 0)}/80</span></div>
           <div class="zeile">
             <input type="text" class="preis" data-q="preis" value="${String(d.preis ?? "").replace(".", ",")}"> <span>€</span>
             <input type="text" class="preis" style="width:70px" data-q="lagerplatz" placeholder="Lager #" title="Lagerplatz, z. B. 17 – kommt ans Ende des Titels und als Bestandseinheit" value="${esc(d.lagerplatz || "")}">
@@ -1046,7 +1046,7 @@ const qTimer = {};
 $("#entwListe").addEventListener("input", e => {
   const q = e.target.dataset.q; if (!q || q === "wunsch" || q === "shop") return;
   const card = e.target.closest("[data-id]"), id = card.dataset.id;
-  if (q === "titel") { const c = $("[data-cnt]", card); c.textContent = [...e.target.value].length + "/80"; }
+  if (q === "titel") { const c = $("[data-cnt]", card), dd = DRAFTS.find(x => x.id === id) || {}; const n = e.target.value.length + (dd.lagerplatz ? String(dd.lagerplatz).length + 1 : 0); c.textContent = n + "/80"; c.classList.toggle("zu", n > 80); }
   clearTimeout(qTimer[id + q]);
   qTimer[id + q] = setTimeout(async () => {
     const r = await api(`/drafts/${id}`, { method: "PUT", json: { [q]: e.target.value } });
@@ -1368,12 +1368,16 @@ const ebayGross = u => String(u).replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-l
 const ebayBild = u => `/api/alt-bild?u=${encodeURIComponent(ebayGross(u))}&t=${KEY}`;
 /** wie auf dem Server: Lagerplatz (#17) ans Ende, ganze Wörter kürzen */
 function titelMitLager(titel, tag) {
-  const t = [...String(titel || "").replace(/\s*#\S+\s*$/, "").trim()];
-  if (!tag) return t.slice(0, 80).join("");
-  const platz = 80 - [...tag].length - 1;
-  let w = t.join("").split(/\s+/);
-  while (w.length > 1 && [...w.join(" ")].length > platz) w.pop();
-  return [...w.join(" ")].slice(0, platz).join("") + " " + tag;
+  // eBay zählt Emojis doppelt (wie .length)
+  const t = String(titel || "").replace(/\s*#\S+\s*$/, "").trim();
+  const platz = tag ? 80 - tag.length - 1 : 80;
+  let w = t.split(/\s+/);
+  while (w.length > 1 && w.join(" ").length > platz) w.pop();
+  // kein „mit“, „und“, „+“ … am Ende stehen lassen
+  while (w.length > 1 && /^(mit|und|für|fuer|inkl\.?|ohne|von|im|in|oder|\+|&|-|–|\/)$/i.test(w[w.length - 1])) w.pop();
+  let kurz = w.join(" ");
+  while (kurz.length > platz) kurz = [...kurz].slice(0, -1).join("");
+  return tag ? kurz + " " + tag : kurz;
 }
 /** Grinch-Artikel hat Nicole schon selbst überarbeitet */
 const autoErledigt = i => /grinch/i.test(i.titel) ? "Grinch – schon gemacht" : "";
@@ -1424,7 +1428,7 @@ $("#altVorbereiten").onclick = async () => {
 const kTimer = {};
 $("#altListe").addEventListener("input", e => {
   const id = e.target.dataset.kt || e.target.dataset.kp; if (!id) return;
-  if (e.target.dataset.kt) { const c = $("[data-kc]", e.target.closest(".altkurz")); c.textContent = [...e.target.value].length + "/80"; }
+  if (e.target.dataset.kt) { const c = $("[data-kc]", e.target.closest(".altkurz")); c.textContent = e.target.value.length + "/80"; }
   const feld = e.target.dataset.kt ? "titel" : "preis";
   clearTimeout(kTimer[id + feld]);
   kTimer[id + feld] = setTimeout(async () => {
@@ -1496,7 +1500,7 @@ function renderAlt() {
         <div class="row" style="gap:8px;justify-content:flex-end">${chip}${st ? "" : `<button class="btn s d" data-kende="${i.itemId}" title="Angebot bei eBay beenden">Beenden</button>`}</div>
       </div>
       ${kurz ? `<div class="altkurz">
-        <div class="zeile"><input type="text" data-kt="${i.itemId}" value="${esc(s.titel)}" maxlength="80" style="flex:1"><span class="small mut" data-kc>${[...s.titel].length}/80</span></div>
+        <div class="zeile"><input type="text" data-kt="${i.itemId}" value="${esc(s.titel)}" maxlength="80" style="flex:1"><span class="small mut" data-kc>${s.titel.length}/80</span></div>
         <div class="knoepfe"><button class="btn ${s.abgehakt ? "g" : ""}" data-kpasst="${i.itemId}">${s.abgehakt ? "✓ Abgehakt" : "✓ Passt"}</button><button class="btn s" data-altopen="${i.itemId}">Details ▾</button></div>
         <div class="zeile"><input type="text" data-kp="${i.itemId}" value="${String(s.preis ?? "").replace(".", ",")}"><span>€</span><span class="small mut">bisher ${euro(s.preisAlt)}${s.aenderungen ? " · " + esc(s.aenderungen) : ""}</span></div>${preisInfo(s.preisCheck)}
         ${s.shopKat ? `<div class="small mut" style="grid-column:1/-1">🗂 Shop-Kategorie: <b>${esc(katName(ALT.shop, s.shopKat) || "?")}</b>${s.shopKatAlt && s.shopKatAlt !== s.shopKat ? ` (bisher ${esc(katName(ALT.shop, s.shopKatAlt) || "keine")})` : ""}</div>` : ""}
@@ -1638,7 +1642,7 @@ function altEditor(w, id, v) {
   const vsNeu = $("[data-vs=neu]", w), vsAlt = $("[data-vs=alt]", w);
   vsNeu.srcdoc = `<base target="_blank"><body style="margin:12px">${n.beschreibung || ""}`;
   const titelInfo = () => {
-    const t = $("[data-k=titel]", w).value, c = $("[data-cnt]", w), k = [...t].length;
+    const t = $("[data-k=titel]", w).value, c = $("[data-cnt]", w), k = t.length;
     c.textContent = k + "/80"; c.classList.toggle("zu", k > 80);
     const fin = titelMitLager(t, v.lager || "");
     $("[data-final]", w).textContent = v.lager ? `Bei eBay mit Lagerplatz: ${fin}` : "";

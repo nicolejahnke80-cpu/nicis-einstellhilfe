@@ -45,14 +45,17 @@ async function bilderHochladen(d: any) {
 
 /** Lagerplatz (z. B. #17) ans Ende des Titels – Titel wird bei Bedarf gekürzt (max. 80 Zeichen) */
 export function titelMitLager(titel: string, tag: string) {
-  const t = [...String(titel || "").replace(/\s*#\S+\s*$/, "").trim()];
-  if (!tag) return t.slice(0, 80).join("");
-  const platz = 80 - [...tag].length - 1;
-  let w = t.join("").split(/\s+/);
+  // eBay zählt wie JavaScript-.length: Emojis (🔥🌸) zählen doppelt → so messen
+  const t = String(titel || "").replace(/\s*#\S+\s*$/, "").trim();
+  const platz = tag ? 80 - tag.length - 1 : 80;
+  let w = t.split(/\s+/);
   // ganze Wörter von hinten weglassen, bis es passt
-  while (w.length > 1 && [...w.join(" ")].length > platz) w.pop();
-  const kurz = [...w.join(" ")].slice(0, platz).join("");
-  return `${kurz} ${tag}`;
+  while (w.length > 1 && w.join(" ").length > platz) w.pop();
+  // kein „mit“, „und“, „+“ … am Ende stehen lassen
+  while (w.length > 1 && /^(mit|und|für|fuer|inkl\.?|ohne|von|im|in|oder|\+|&|-|–|\/)$/i.test(w[w.length - 1])) w.pop();
+  let kurz = w.join(" ");
+  while (kurz.length > platz) kurz = [...kurz].slice(0, -1).join("");
+  return tag ? `${kurz} ${tag}` : kurz;
 }
 
 /** (nicht mehr genutzt) Lagerplatz unten in die Beschreibung */

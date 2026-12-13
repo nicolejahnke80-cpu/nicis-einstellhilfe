@@ -108,3 +108,4 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 
 ## 13.12.2026 – Titellänge wie eBay zählt
 - eBay zählt wie JS .length (Emoji = 2). titelMitLager (Server + Browser) misst jetzt so, kürzt ganze Wörter und lässt kein „mit/und/+“ am Ende stehen. Zähler im Editor inkl. Lagerplatz. KI-Prompts: Titel max. 74 Zeichen (Platz für „ #Lager“).
+- 13.12.2026: KI-Schlüssel wird gesäubert (Anführungszeichen „“/Leerzeichen beim Einfügen) – Fehler „Cannot convert argument to a ByteString … 8220“.

@@ -7,7 +7,10 @@ const MAX_KI_BILDER = 8;
 
 /** Schlanker Claude-Client (Netlify AI Gateway setzt ANTHROPIC_API_KEY/ANTHROPIC_BASE_URL automatisch) */
 function claude() {
-  const key = Netlify.env.get("ANTHROPIC_API_KEY") || process.env.ANTHROPIC_API_KEY;
+  // Schlüssel säubern: beim Einfügen rutschen gern „Anführungszeichen“, Leerzeichen oder Zeilenumbrüche mit hinein
+  const key = String(Netlify.env.get("ANTHROPIC_API_KEY") || process.env.ANTHROPIC_API_KEY || "")
+    .replace(/[^\x21-\x7e]/g, "")
+    .replace(/^["']+|["']+$/g, "");
   const base = (Netlify.env.get("ANTHROPIC_BASE_URL") || process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "");
   if (!key) throw new Error("Kein KI-Zugang: ANTHROPIC_API_KEY fehlt (AI Gateway noch nicht aktiv?).");
   return {

@@ -109,3 +109,10 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 ## 13.12.2026 – Titellänge wie eBay zählt
 - eBay zählt wie JS .length (Emoji = 2). titelMitLager (Server + Browser) misst jetzt so, kürzt ganze Wörter und lässt kein „mit/und/+“ am Ende stehen. Zähler im Editor inkl. Lagerplatz. KI-Prompts: Titel max. 74 Zeichen (Platz für „ #Lager“).
 - 13.12.2026: KI-Schlüssel wird gesäubert (Anführungszeichen „“/Leerzeichen beim Einfügen) – Fehler „Cannot convert argument to a ByteString … 8220“.
+
+## 14.12.2026 – Käufer-Nachrichten (läuft online, ohne Mac und ohne Claude-Chat)
+- Neuer Reiter **„Nachrichten“**: neue Käufer-Nachrichten beider Shops über die eBay **Message API** (`commerce/message/v1`), Claude schlägt die Antwort in Nicis Stil vor (`netlify/shared/nachrichten.mts`, Prompt `STIL`), Nici sendet per Knopf. Lücken in [eckigen Klammern] blockieren das Senden. „Neu vorschlagen“ mit Wunsch, „Erledigt“, „Keine Antwort nötig“ bei reinen Danke-Nachrichten.
+- Zeitplan: `nachrichten-zeitplan.mts` stündlich, startet um 13 und 19 Uhr Berliner Zeit die Hintergrundfunktion `/api/nachrichten-check` (auch Knopf „Jetzt prüfen“). Merkt sich gesehene Nachrichten (`nachrstand/{shop}`), meldet nur neue; erster Lauf nur die letzten 2 Tage.
+- Mitteilungen: Web Push (`netlify/shared/push.mts`, `public/sw.js`), VAPID-Schlüssel werden automatisch in den Blobs erzeugt. Am iPhone geht das nur, wenn die Einstellhilfe als App auf dem Home-Bildschirm liegt.
+- eBay-Berechtigung `commerce.message` wird extra angefragt („Nachrichten freischalten“ im Reiter), damit „Neu verbinden“ nicht kaputtgeht, falls eBay sie dem Keyset nicht erlaubt. Einmal je Shop freischalten.
+- Modell: `KI_MODELL_NACHRICHTEN` (Standard claude-sonnet-5-5), läuft über den eigenen ANTHROPIC_API_KEY.

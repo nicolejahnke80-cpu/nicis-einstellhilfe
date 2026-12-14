@@ -174,6 +174,13 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--acc)
 
 /* Login */
 #login{max-width:400px;margin:12vh auto}
+.nachr{display:grid;gap:14px;max-width:820px}
+.nachr .verlauf{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.blase{max-width:85%;padding:8px 12px;border-radius:12px;background:#f1ece6;white-space:pre-wrap;font-size:14px}
+.blase.ich{align-self:flex-end;background:var(--acc2)}
+.blase .wer{display:block;font-size:11.5px;color:var(--mut);margin-bottom:2px}
+.nachr textarea{min-height:90px}
+@media (max-width:700px){.bar{gap:10px;padding:10px 12px;flex-wrap:wrap}nav{overflow-x:auto;max-width:100%}main{padding:14px 12px}.blase{max-width:95%}}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:12px;z-index:50;font-size:14px;box-shadow:0 8px 30px #0003}
 @media (max-width:900px){.neu,.ed,.grid2{grid-template-columns:1fr}}
 </style>
@@ -205,6 +212,7 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--acc)
     <button data-tab="bereit">Bereit<span class="n" id="nBereit">0</span></button>
     <button data-tab="fertig">Eingestellt<span class="n" id="nFertig">0</span></button>
     <button data-tab="alt">Alte Angebote</button>
+    <button data-tab="nachr">Nachrichten<span class="n hidden" id="nNachr">0</span></button>
     <button data-tab="einst">Einstellungen</button>
   </nav>
   <div class="sp"></div>
@@ -307,6 +315,18 @@ details summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--acc)
     <div id="altHinweis" class="box warn hidden" style="margin:0 0 12px"></div>
     <div class="dl" id="altListe"></div>
     <div class="row" style="justify-content:center;margin-top:14px"><button class="btn hidden" id="altMehr">Mehr anzeigen</button></div>
+  </section>
+
+  <!-- NACHRICHTEN -->
+  <section id="tab-nachr" class="hidden">
+    <div class="row" style="margin-bottom:12px">
+      <h2 style="margin:0">Käufer-Nachrichten</h2><span class="sp"></span>
+      <button class="btn s" id="nachrPush">🔔 Mitteilungen einschalten</button>
+      <button class="btn p s" id="nachrJetzt">Jetzt prüfen</button>
+    </div>
+    <div class="small mut" id="nachrInfo">Neue Nachrichten beider Shops werden um 13 und 19 Uhr geholt. Claude schlägt eine Antwort vor – abgeschickt wird erst, wenn du auf „Senden“ tippst.</div>
+    <div id="nachrRecht"></div>
+    <div class="nachr" id="nachrListe" style="margin-top:14px"></div>
   </section>
 
   <!-- EINSTELLUNGEN -->
@@ -414,9 +434,10 @@ $("#login").addEventListener("keydown", e => { if (e.key === "Enter") $("#loginB
 // ---------- Tabs ----------
 function tab(n) {
   $$("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === n));
-  ["neu", "entw", "bereit", "fertig", "alt", "einst"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== n));
+  ["neu", "entw", "bereit", "fertig", "alt", "nachr", "einst"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== n));
   if (n === "einst") renderEinst();
   if (n === "alt") ladeAlt();
+  if (n === "nachr") ladeNachr();
 }
 
 // ---------- Sprechen statt tippen (Spracherkennung des Browsers, Deutsch) ----------
@@ -530,6 +551,96 @@ function zuschneiden(src) {
     };
   });
 }
+
+// ---------- Käufer-Nachrichten ----------
+let NACHR = null;
+const zeitDe = z => z ? new Date(z).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+async function ladeNachr(nurZahl) {
+  NACHR = await api("/nachrichten");
+  const offen = NACHR.liste.filter(n => n.status === "offen").length;
+  $("#nNachr").textContent = offen; $("#nNachr").classList.toggle("hidden", !offen);
+  if (!nurZahl) renderNachr();
+}
+function renderNachr() {
+  const fehlt = ["nicideen", "wonderland"].filter(s => !NACHR.recht[s]);
+  $("#nachrRecht").innerHTML = fehlt.length ? `<div class="box warn"><b>Noch freischalten:</b> ${fehlt.map(s => `${SHOPNAME[s]} <button class="btn s p" data-nfrei="${s}">Nachrichten freischalten</button>`).join(" ")}<div class="small" style="margin-top:6px">Beim eBay-Login mit dem Konto des jeweiligen Shops anmelden und zustimmen.</div></div>` : "";
+  const l = NACHR.lauf;
+  $("#nachrInfo").innerHTML = `Neue Nachrichten beider Shops werden um 13 und 19 Uhr geholt. Claude schlägt eine Antwort vor – abgeschickt wird erst, wenn du auf „Senden“ tippst.${l ? `<br>Zuletzt geprüft: ${esc(zeitDe(l.zeit))} (${l.neu} neu)${l.fehler?.length ? ` · <span style="color:var(--err)">${esc(l.fehler.join(" · "))}</span>` : ""}` : ""}`;
+  const L = NACHR.liste;
+  if (!L.length) { $("#nachrListe").innerHTML = `<div class="card mut">Keine offenen Nachrichten. 🎉</div>`; return; }
+  $("#nachrListe").innerHTML = L.map(n => {
+    const id = `${n.shop}|${n.conv}`;
+    const kopf = `<div class="row"><span class="chip ${n.shop === "nicideen" ? "" : "acc"}">${SHOPNAME[n.shop]}</span><b>${esc(n.von)}</b><span class="sp"></span><span class="small mut">${esc(zeitDe(n.zeit))}</span></div>
+      <div class="small mut" style="margin-top:4px">${esc(n.titel)}${n.artikel ? ` · <a href="https://www.ebay.de/itm/${esc(n.artikel)}" target="_blank">Artikel</a>` : ""}</div>`;
+    const verlauf = `<div class="verlauf">${(n.verlauf || []).slice(-4).map(v => `<div class="blase ${v.vonMir ? "ich" : ""}"><span class="wer">${v.vonMir ? "Du" : esc(v.von)} · ${esc(zeitDe(v.zeit))}</span>${esc(v.text)}${(v.bilder || []).map(b => `<br><a href="${esc(b)}" target="_blank">📎 Anhang</a>`).join("")}</div>`).join("")}</div>`;
+    if (n.status === "gesendet") return `<div class="card" style="opacity:.75">${kopf}<div class="box ok">Gesendet ${esc(zeitDe(n.gesendet))}: ${esc(n.antwort)}</div></div>`;
+    if (n.status === "info") return `<div class="card">${kopf}${verlauf}<div class="row"><span class="small mut">Keine Antwort nötig${n.zusammenfassung ? " – " + esc(n.zusammenfassung) : ""}.</span><span class="sp"></span><button class="btn s" data-nantw="${esc(id)}">Doch antworten</button><button class="btn s" data-nerl="${esc(id)}">Ausblenden</button></div></div>`;
+    return `<div class="card" data-nid="${esc(id)}">${kopf}${verlauf}
+      ${n.zusammenfassung ? `<div class="small"><b>Worum geht's:</b> ${esc(n.zusammenfassung)}</div>` : ""}
+      ${n.frage ? `<div class="box warn"><b>Bitte ergänzen:</b> ${esc(n.frage)}</div>` : ""}
+      <label class="f">Antwort</label>
+      <div class="micw"><textarea data-ntext>${esc(n.antwort)}</textarea><button type="button" class="mic" data-mic title="Sprechen statt tippen">🎤</button></div>
+      <div class="row" style="margin-top:10px">
+        <input type="text" data-nwunsch placeholder="Anders formulieren? z. B. „kürzer“ oder „sag, dass es Mittwoch rausgeht“" style="flex:1;min-width:200px">
+        <button class="btn s" data-nneu="${esc(id)}">Neu vorschlagen</button>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn s" data-nerl="${esc(id)}">Erledigt (ohne Antwort)</button><span class="sp"></span><button class="btn g" data-nsend="${esc(id)}">Senden</button></div>
+    </div>`;
+  }).join("");
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-nsend],[data-nerl],[data-nneu],[data-nantw],[data-nfrei]"); if (!b) return;
+  e.preventDefault();
+  if (b.dataset.nfrei) {
+    const { url } = await api("/ebay/connect", { method: "POST", json: { shop: b.dataset.nfrei, nachr: true } });
+    location.href = url; return;
+  }
+  const id = b.dataset.nsend || b.dataset.nerl || b.dataset.nneu || b.dataset.nantw;
+  const [shop, conv] = id.split("|");
+  const karte = b.closest(".card");
+  b.disabled = true;
+  try {
+    if (b.dataset.nsend) {
+      await api("/nachrichten/senden", { method: "POST", json: { shop, conv, text: $("[data-ntext]", karte).value } });
+      toast("Gesendet ✓");
+    } else if (b.dataset.nerl) {
+      await api("/nachrichten/erledigt", { method: "POST", json: { shop, conv } });
+    } else {
+      b.textContent = "Claude schreibt …";
+      await api("/nachrichten/neu", { method: "POST", json: { shop, conv, wunsch: b.dataset.nneu ? $("[data-nwunsch]", karte).value : "" } });
+    }
+    await ladeNachr();
+  } catch (err) { toast(err.message, 6000); b.disabled = false; }
+});
+$("#nachrJetzt").onclick = async () => {
+  const b = $("#nachrJetzt"); b.disabled = true; b.textContent = "Prüfe …";
+  const vorher = NACHR?.lauf?.zeit || 0;
+  try {
+    await api("/nachrichten-check", { method: "POST", json: { anlass: "hand" }, roh: true });
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 3000));
+      await ladeNachr();
+      if ((NACHR.lauf?.zeit || 0) > vorher) break;
+    }
+  } catch (err) { toast(err.message, 6000); }
+  b.disabled = false; b.textContent = "Jetzt prüfen";
+};
+$("#nachrPush").onclick = async () => {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window))
+      return toast("Am iPhone: Seite in Safari öffnen → Teilen → „Zum Home-Bildschirm“, dann die App von dort öffnen und hier noch mal tippen.", 9000);
+    const erl = await Notification.requestPermission();
+    if (erl !== "granted") return toast("Mitteilungen wurden nicht erlaubt.", 5000);
+    const reg = await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready;
+    const { key } = await api("/push/key");
+    const roh = atob(key.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - key.length % 4) % 4));
+    const abo = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(roh, c => c.charCodeAt(0)) });
+    const geraet = /iPhone|iPad/.test(navigator.userAgent) ? "iPhone" : /Mac/.test(navigator.userAgent) ? "Mac" : "Gerät";
+    await api("/push/abo", { method: "POST", json: { abo: abo.toJSON(), geraet } });
+    await api("/push/test", { method: "POST", json: {} });
+    toast("Mitteilungen sind an ✓ – eine Test-Mitteilung ist unterwegs.", 5000);
+  } catch (err) { toast("Ging nicht: " + err.message, 7000); }
+};
 $$("nav button").forEach(b => b.onclick = () => tab(b.dataset.tab));
 
 async function start() {
@@ -539,6 +650,8 @@ async function start() {
   await ladeDrafts();
   const p = new URLSearchParams(location.search);
   if (p.get("tab")) tab(p.get("tab"));
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  if (p.get("tab") !== "nachr") ladeNachr(true).catch(() => {});
 }
 
 function setupHinweis() {

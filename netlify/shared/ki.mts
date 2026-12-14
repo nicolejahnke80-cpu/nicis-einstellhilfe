@@ -6,7 +6,7 @@ const MODELL = () => Netlify.env.get("KI_MODELL") || "claude-sonnet-5-5";
 const MAX_KI_BILDER = 8;
 
 /** Schlanker Claude-Client (Netlify AI Gateway setzt ANTHROPIC_API_KEY/ANTHROPIC_BASE_URL automatisch) */
-function claude() {
+export function claude() {
   // Schlüssel säubern: beim Einfügen rutschen gern „Anführungszeichen“, Leerzeichen oder Zeilenumbrüche mit hinein
   const key = String(Netlify.env.get("ANTHROPIC_API_KEY") || process.env.ANTHROPIC_API_KEY || "")
     .replace(/[^\x21-\x7e]/g, "")

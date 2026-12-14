@@ -17,6 +17,17 @@ export async function sha(s: string) {
   return Buffer.from(b).toString("hex");
 }
 
+/** Geheimnis für Aufrufe der App an sich selbst (Zeitplan → Hintergrund), wird einmal erzeugt */
+export async function internesGeheimnis() {
+  let g: any = await getJSON("intern");
+  if (!g?.key) {
+    g = { key: crypto.randomUUID() + crypto.randomUUID() };
+    await db().setJSON("intern", g, { onlyIfNew: true });
+    g = await getJSON("intern");
+  }
+  return String(g.key);
+}
+
 /** "ok" | "setup" (noch kein Passwort) | "nein" */
 export async function checkAuth(req: Request): Promise<"ok" | "setup" | "nein"> {
   const url = new URL(req.url);

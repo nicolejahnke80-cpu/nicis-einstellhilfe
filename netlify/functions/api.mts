@@ -4,12 +4,14 @@ import {
 } from "../shared/store.mts";
 import {
   vergleichsAngebote, angebotAendern, angebotAnBeobachter, angebotBeenden, bildHochladen, consentUrl, exchangeCode, hasCreds, hatTrafficRecht,
-  kategorieVorschlaege, merkmaleFuer, sicherheitsLabels, syncShop, zustaendeFuer,
+  kategorieVorschlaege, merkmaleFuer, SCOPES_NACHR, sicherheitsLabels, syncShop, zustaendeFuer,
 } from "../shared/ebay.mts";
 import { einstellen, mitPflichthinweisen, sicherheitFuer, titelMitLager } from "../shared/einstellen.mts";
 import { itemKey, lagerAus, listeKey, standKey } from "../shared/alt.mts";
 import { fehlendeAngaben } from "../shared/ki.mts";
 import { alleEigenenVerkaeufe, preisAmpel, preisDaten } from "../shared/preise.mts";
+import { erledigt as nachrErledigt, hatNachrichtenRecht, liste as nachrListe, neuVorschlagen, senden as nachrSenden } from "../shared/nachrichten.mts";
+import { abonnieren, oeffentlicherSchluessel, pushAnAlle } from "../shared/push.mts";
 
 const isShop = (s: any): s is Shop => SHOPS.includes(s);
 /** „17“, „#17“, „# 17“ → „#17“ */
@@ -62,12 +64,14 @@ export default async (req: Request, context: Context) => {
     }
     if (m === "GET" && path === "/ebay/callback") {
       const code = url.searchParams.get("code");
+      if (url.searchParams.get("error"))
+        return seite("Nicht freigegeben", `eBay hat die Verbindung nicht erlaubt (${String(url.searchParams.get("error_description") || url.searchParams.get("error")).replace(/[<>&]/g, "")}). Die bisherige Verbindung bleibt bestehen.`);
       const state = url.searchParams.get("state") || "";
       const st: any = await getJSON(`oauthstate/${state.replace(/[^a-z0-9-]/gi, "")}`);
       if (!code || !st || st.zeit < Date.now() - 15 * 60e3)
         return seite("Verbindung abgebrochen", "Die eBay-Anmeldung wurde abgebrochen oder ist abgelaufen. Bitte noch einmal auf „Mit eBay verbinden“ klicken.");
       await db().delete(`oauthstate/${state}`);
-      await exchangeCode(st.shop, code);
+      await exchangeCode(st.shop, code, st.nachr ? SCOPES_NACHR : undefined);
       let name = "";
       try {
         const d = await syncShop(st.shop);
@@ -90,6 +94,7 @@ export default async (req: Request, context: Context) => {
         shops[s] = {
           verbunden: !!t?.refresh_token,
           traffic: await hatTrafficRecht(s),
+          nachrichten: await hatNachrichtenRecht(s),
           ablauf: t?.refresh_expires || 0,
           daten: d
             ? { ...d, beispiele: (d.beispiele || []).map((b: any) => ({ ...b, html: undefined, hatHtml: !!b.html })) }
@@ -111,11 +116,13 @@ export default async (req: Request, context: Context) => {
     }
 
     if (m === "POST" && path === "/ebay/connect") {
-      const { shop } = await req.json();
+      const { shop, nachr } = await req.json();
       if (!isShop(shop)) return json({ fehler: "Unbekannter Shop" }, 400);
       const state = crypto.randomUUID();
-      await setJSON(`oauthstate/${state}`, { shop, zeit: Date.now() });
-      return json({ url: consentUrl(state) });
+      // Hat der Shop die Nachrichten schon freigeschaltet, bleibt das beim Neu-Verbinden erhalten
+      const mitNachr = !!nachr || (await hatNachrichtenRecht(shop));
+      await setJSON(`oauthstate/${state}`, { shop, zeit: Date.now(), nachr: mitNachr });
+      return json({ url: consentUrl(state, mitNachr ? SCOPES_NACHR : undefined) });
     }
 
     if (m === "POST" && path === "/ebay/sync") {
@@ -136,6 +143,27 @@ export default async (req: Request, context: Context) => {
     if (m === "GET" && path === "/kategorie-suche") {
       return json(await kategorieVorschlaege(url.searchParams.get("q") || ""));
     }
+
+    // ---------- Käufer-Nachrichten ----------
+    if (m === "GET" && path === "/nachrichten") {
+      const recht: any = {};
+      for (const sh of SHOPS) recht[sh] = await hatNachrichtenRecht(sh);
+      return json({ liste: await nachrListe(), lauf: await getJSON("nachrlauf"), recht });
+    }
+    if (m === "POST" && seg[0] === "nachrichten" && ["senden", "erledigt", "neu"].includes(seg[1])) {
+      const b = await req.json();
+      if (!isShop(b.shop) || !b.conv) return json({ fehler: "Unbekannte Nachricht" }, 400);
+      if (seg[1] === "senden") return json(await nachrSenden(b.shop, String(b.conv), b.text));
+      if (seg[1] === "erledigt") return json((await nachrErledigt(b.shop, String(b.conv))) || { ok: true });
+      return json(await neuVorschlagen(b.shop, String(b.conv), String(b.wunsch || "")));
+    }
+    if (m === "GET" && path === "/push/key") return json({ key: await oeffentlicherSchluessel() });
+    if (m === "POST" && path === "/push/abo") {
+      const b = await req.json();
+      return json({ anzahl: await abonnieren(b.abo, b.geraet) });
+    }
+    if (m === "POST" && path === "/push/test")
+      return json({ ok: await pushAnAlle({ title: "Einstellhilfe", body: "Mitteilungen funktionieren ✓", url: "/?tab=nachr" }) });
 
     // ---------- Entwürfe ----------
     if (m === "GET" && path === "/drafts") {

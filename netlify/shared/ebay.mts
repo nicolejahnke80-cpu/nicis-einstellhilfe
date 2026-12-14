@@ -14,7 +14,10 @@ const ALTE_SCOPES = [
   "https://api.ebay.com/oauth/api_scope/sell.marketing",
 ].join(" ");
 const ANALYTICS_SCOPE = "https://api.ebay.com/oauth/api_scope/sell.analytics.readonly";
+export const MSG_SCOPE = "https://api.ebay.com/oauth/api_scope/commerce.message";
 export const SCOPES = `${ALTE_SCOPES} ${ANALYTICS_SCOPE}`;
+/** Mit Käufer-Nachrichten (eigene Freischaltung, falls eBay den Scope für das Keyset nicht erlaubt) */
+export const SCOPES_NACHR = `${SCOPES} ${MSG_SCOPE}`;
 
 /** Hat die Verbindung dieses Shops schon die Berechtigung für Traffic-Zahlen? */
 export async function hatTrafficRecht(shop: Shop) {
@@ -65,13 +68,13 @@ async function tokenRequest(body: Record<string, string>) {
   return j;
 }
 
-export function consentUrl(state: string) {
+export function consentUrl(state: string, scopes = SCOPES) {
   const { id, runame } = creds();
   const p = new URLSearchParams({
     client_id: id,
     response_type: "code",
     redirect_uri: runame,
-    scope: SCOPES,
+    scope: scopes,
     state,
     prompt: "login",
     locale: "de-DE",
@@ -79,7 +82,7 @@ export function consentUrl(state: string) {
   return `https://auth.ebay.com/oauth2/authorize?${p}`;
 }
 
-export async function exchangeCode(shop: Shop, code: string) {
+export async function exchangeCode(shop: Shop, code: string, scopes = SCOPES) {
   const { runame } = creds();
   const j = await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: runame });
   const now = Date.now();
@@ -89,7 +92,7 @@ export async function exchangeCode(shop: Shop, code: string) {
     refresh_token: j.refresh_token,
     refresh_expires: now + (j.refresh_token_expires_in || 0) * 1000,
     verbunden: now,
-    scopes: SCOPES,
+    scopes,
   };
   await setJSON(`token/${shop}`, t);
   return t;

@@ -164,6 +164,7 @@ function klartext(x: any): string {
     v == null ? [] : typeof v === "object" ? Object.entries(v).filter(([k]) => !k.startsWith("@_")).flatMap(([, w]) => sammle(w)) : [String(v)];
   return sammle(x).join(" ")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
+    .replace(/&([aou])uml;/gi, (_, b) => ({ a: "ä", o: "ö", u: "ü", A: "Ä", O: "Ö", U: "Ü" } as any)[b]).replace(/&szlig;/g, "ß")
     .replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 

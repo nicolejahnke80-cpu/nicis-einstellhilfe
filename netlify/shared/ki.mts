@@ -97,6 +97,9 @@ export const ZUSTANDREGEL = `- ZUSTAND (Zustandsbeschreibung und Zustand in der 
   STATTDESSEN: Zustand in einem Wort einordnen (Sehr guter / Guter / Gebrauchter Zustand), dann nur konkrete Mängel nennen, die man sieht oder die Nicole nennt (z. B. „feine Kratzer am Gehäuse“, „Ecke leicht bestoßen“). Gibt es keine erkennbaren Mängel, einfach: „Sehr guter gebrauchter Zustand.“ Abschluss höchstens „Siehe Fotos.“
   Beispiele: „Guter gebrauchter Zustand mit leichten Gebrauchsspuren am Gehäuse. Siehe Fotos.“ · „Sehr guter gebrauchter Zustand.“ · „Gebrauchter Zustand: Kratzer auf dem Display, Batteriefach sauber. Siehe Fotos.“`;
 
+/** eBay-Fehler 240: Standard-Zubehör im Titel einer Kamera gilt als Zubehör-Angebot */
+const KAMERAREGEL = `Kameras und Camcorder: NIE mitgeliefertes Standard-Zubehör wie „Akku“, „mit Akku“, Akku-Typen (z. B. „NP-80“), Ladegerät, Speicher-/SD-Karte oder Tasche in den Titel schreiben – eBay hält die Kamera sonst für Zubehör und lehnt das Angebot ab. Das gehört in Zustand und Beschreibung (auch, wenn der Akku fehlt). Stattdessen im Titel: Megapixel, Zoom, Farbe, Zustand.`;
+
 const TITELREGELN = `- Titel: höchstens 74 Zeichen (das Emoji zählt wie 2 Zeichen; hinten kommt automatisch noch der Lagerplatz wie „ #12“ dazu, eBay erlaubt insgesamt 80). Emoji-Regeln des Shops beibehalten (höchstens ein Emoji, ganz vorn). Die folgenden Titelregeln haben Vorrang vor dem Stil ihrer alten Titel:
   - Aufbau: Marke → Serie/Modell → exakte Modell-, Set- oder Artikelnummer (wenn auf den Fotos lesbar oder im Hinweis genannt) → was es ist → Größe/Farbe/Plattform → Zustand und Extras (z. B. OVP, komplett, mit Anleitung, getestet – nur wenn belegt). Die Suchbegriffe, die ein Käufer eintippen würde, nach vorn.
   - Videospiele: Spielname + Konsole ausgeschrieben + Kürzel (z. B. „Super Nintendo SNES“, „Nintendo 64 N64“) + PAL + Modul/Disc + OVP/komplett/Anleitung + Erscheinungsjahr, wenn bekannt.
@@ -104,6 +107,7 @@ const TITELREGELN = `- Titel: höchstens 74 Zeichen (das Emoji zählt wie 2 Zeic
   - LEGO: LEGO + Themenwelt + Setnummer + Setname + Vollständigkeit.
   - Tupperware und Haushalt: Marke + Serienname (z. B. UltraPro, MicroFix, Eidgenossen, Reis-Meister) + Größe in L/ml + Art des Teils + Farbe.
   - Telefone, Technik, Ersatzteile: Marke + exakte Modellbezeichnung (z. B. „Gigaset C430HX“, „Braun K3000 3210“) + was es ist + Zubehör/Zustand.
+  - ${KAMERAREGEL}
   - Mängel im Titel konkret und kurz benennen, z. B. „ohne Anleitung“, „2 Figuren fehlen“, „Defekt“, „Akku schwach“. NIE „LESEN“, „!!!“, Fragezeichen oder andere unklare Warnungen – auch wenn alte Titel so etwas enthalten.
   - Keine Füllwörter („für“, „super“, „toll“, „schön“), keine Wörter wie „TOP“, „L@@K“, keine Großbuchstaben-Orgien. Wörter nicht doppelt.
   - Keinen Lagerplatz (#-Nummer) in den Titel schreiben – der wird automatisch angehängt.`;
@@ -448,6 +452,7 @@ Regeln:
 ${DISCREGEL}
 ${ZUSTANDREGEL}
 ${FUNKTIONSREGEL}
+- ${KAMERAREGEL}
 - Titel nur ändern, wenn der Wunsch ihn betrifft oder eine neue Info für Käufer wichtig ist (max. 74 Zeichen, Emoji zählt wie 2, Emoji-Stil beibehalten).
 
 Nicoles Infos / Wunsch:

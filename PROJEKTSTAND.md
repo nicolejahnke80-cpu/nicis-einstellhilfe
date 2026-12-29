@@ -119,3 +119,4 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 
 ## 29.12.2026 – eBay-Fehler 240: echten Grund anzeigen
 - „Der Artikel kann weder eingestellt noch bearbeitet werden … unzulässige Begriffe“ ist nur ein Sammeltext. Der genaue Grund steht in `Errors.ErrorParameters` bzw. `Message` und wird jetzt angezeigt (`grund240()` in ebay.mts).
+- Kameras: eBay lehnt „Akku“ & anderes Standard-Zubehör im Titel ab („Es hat den Anschein, dass Sie Zubehör … anbieten“). Neue KAMERAREGEL in ki.mts (Analyse, Anpassen, alte Angebote).

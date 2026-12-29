@@ -158,6 +158,22 @@ const parser = new XMLParser({
   isArray: (name) => ARR.has(name),
 });
 
+/** Alle Texte aus einem (evtl. verschachtelten) XML-Knoten, ohne Attribute und HTML */
+function klartext(x: any): string {
+  const sammle = (v: any): string[] =>
+    v == null ? [] : typeof v === "object" ? Object.entries(v).filter(([k]) => !k.startsWith("@_")).flatMap(([, w]) => sammle(w)) : [String(v)];
+  return sammle(x).join(" ")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
+    .replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** Fehler 240 („unzulässige Begriffe …“) ist nur ein Sammeltext – der wahre Grund steht in ErrorParameters bzw. Message */
+export function grund240(e: any, data: any) {
+  if (String(e.ErrorCode) !== "240") return "";
+  const teile = [klartext(e.ErrorParameters), klartext(data?.Message)].filter(Boolean);
+  return [...new Set(teile)].join(" · ").slice(0, 900);
+}
+
 export async function trading(shop: Shop, call: string, inner: string) {
   const token = await userToken(shop);
   const body = `<?xml version="1.0" encoding="utf-8"?><${call}Request xmlns="urn:ebay:apis:eBLBaseComponents"><ErrorLanguage>de_DE</ErrorLanguage><WarningLevel>High</WarningLevel>${inner}</${call}Request>`;
@@ -176,11 +192,14 @@ export async function trading(shop: Shop, call: string, inner: string) {
   const parsed = parser.parse(text);
   const data = parsed[`${call}Response`];
   if (!data) throw new EbayError(`Unerwartete eBay-Antwort (${r.status})`, text.slice(0, 500));
-  const errs = (data.Errors || []).map((e: any) => ({
-    stufe: e.SeverityCode,
-    code: e.ErrorCode,
-    text: e.LongMessage || e.ShortMessage,
-  }));
+  const errs = (data.Errors || []).map((e: any) => {
+    const grund = grund240(e, data);
+    return {
+      stufe: e.SeverityCode,
+      code: e.ErrorCode,
+      text: grund ? `Genauer Grund von eBay: ${grund}` : e.LongMessage || e.ShortMessage,
+    };
+  });
   const fehler = errs.filter((e: any) => e.stufe === "Error");
   const warnungen = errs.filter((e: any) => e.stufe !== "Error");
   if (data.Ack === "Failure" || (fehler.length && data.Ack !== "Warning" && data.Ack !== "Success"))

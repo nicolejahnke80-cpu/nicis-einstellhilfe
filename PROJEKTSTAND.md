@@ -116,3 +116,6 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 - Mitteilungen: Web Push (`netlify/shared/push.mts`, `public/sw.js`), VAPID-Schlüssel werden automatisch in den Blobs erzeugt. Am iPhone geht das nur, wenn die Einstellhilfe als App auf dem Home-Bildschirm liegt.
 - eBay-Berechtigung `commerce.message` wird extra angefragt („Nachrichten freischalten“ im Reiter), damit „Neu verbinden“ nicht kaputtgeht, falls eBay sie dem Keyset nicht erlaubt. Einmal je Shop freischalten.
 - Modell: `KI_MODELL_NACHRICHTEN` (Standard claude-sonnet-5-5), läuft über den eigenen ANTHROPIC_API_KEY.
+
+## 29.12.2026 – eBay-Fehler 240: echten Grund anzeigen
+- „Der Artikel kann weder eingestellt noch bearbeitet werden … unzulässige Begriffe“ ist nur ein Sammeltext. Der genaue Grund steht in `Errors.ErrorParameters` bzw. `Message` und wird jetzt angezeigt (`grund240()` in ebay.mts).

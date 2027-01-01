@@ -76,7 +76,7 @@ export default async (req: Request) => {
     }
 
     const s = await getSettings();
-    if (s.autoEinstellen && r.ki.sicherheit === "hoch" && !fehlendeAngaben(aktuell, s, { [aktuell.shop]: await getJSON(`shopdaten/${aktuell.shop}`) }).length) {
+    if (s.autoEinstellen && r.ki.sicherheit === "hoch" && !(r.preisCheck?.besonders?.length && r.preisCheck.farbe === "rot") && !fehlendeAngaben(aktuell, s, { [aktuell.shop]: await getJSON(`shopdaten/${aktuell.shop}`) }).length) {
       try {
         aktuell.status = "einstellen";
         await saveDraft(aktuell);

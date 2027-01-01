@@ -373,10 +373,10 @@ export async function zustaendeFuer(categoryIds: string[]) {
   return out;
 }
 
-export async function vergleichsAngebote(q: string) {
+export async function vergleichsAngebote(q: string, weltweit = false) {
   const token = await appToken();
   const { data } = await rest(
-    `/buy/browse/v1/item_summary/search?q=${encodeURIComponent(q.slice(0, 100))}&limit=40&filter=${encodeURIComponent("buyingOptions:{FIXED_PRICE},deliveryCountry:DE,itemLocationCountry:DE")}`,
+    `/buy/browse/v1/item_summary/search?q=${encodeURIComponent(q.slice(0, 100))}&limit=40&filter=${encodeURIComponent(`buyingOptions:{FIXED_PRICE},deliveryCountry:DE${weltweit ? "" : ",itemLocationCountry:DE"}`)}`,
     { token, headers: { "x-ebay-c-enduserctx": "contextualLocation=country=DE" } }
   );
   return (data.itemSummaries || []).map((i: any) => {

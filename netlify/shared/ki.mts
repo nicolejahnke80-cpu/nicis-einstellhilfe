@@ -1,6 +1,6 @@
 import { db, getJSON, getSettings, imgKey, type Shop } from "./store.mts";
-import { bildSuche, herstellerGueltig, kategorieVorschlaege, mailSauber, merkmaleFuer, webSauber, vergleichsAngebote, zustaendeFuer } from "./ebay.mts";
-import { alleEigenenVerkaeufe, PREISREGEL, preisAmpel, preisDaten, preisText } from "./preise.mts";
+import { bildSuche, herstellerGueltig, kategorieVorschlaege, mailSauber, merkmaleFuer, webSauber, zustaendeFuer } from "./ebay.mts";
+import { alleEigenenVerkaeufe, PREISREGEL, preisAmpel, preisDaten, preisText, vergleichSuchen, wertAusText, wertGruppen } from "./preise.mts";
 
 const MODELL = () => Netlify.env.get("KI_MODELL") || "claude-sonnet-5-5";
 const MAX_KI_BILDER = 8;
@@ -121,6 +121,11 @@ const ANGEBOT_TOOL: any = {
       artikel: { type: "string", description: "Was genau ist das? Marke, Modell, Plattform, Edition, Region, Anzahl – so präzise wie auf den Fotos erkennbar." },
       shop: { type: "string", enum: ["nicideen", "wonderland"] },
       suchbegriff: { type: "string", description: "Kurzer eBay-Suchbegriff (2–6 Wörter) zum Finden der eBay-Kategorie und vergleichbarer Angebote, ohne Emojis und Füllwörter." },
+      wertmerkmale: {
+        type: "array",
+        description: "Nur Ausführungen, die den Preis gegenüber dem normalen Modell STARK verändern (z. B. PS3 „abwärtskompatibel“, Erstauflage, seltene Farbe, Sonderedition, Prototyp). Höchstens 2, das wertvollste zuerst. Je Merkmal eine Liste aller Schreibweisen, wie Verkäufer sie in den Titel schreiben (deutsch, englisch, Modellcodes). Was Nicole dazu schreibt, gilt. Nicht für Zustand, Zubehör, OVP oder Farbe ohne Sammlerwert. Sonst leere Liste.",
+        items: { type: "array", items: { type: "string" } },
+      },
       titel: { type: "string", description: "eBay-Titel, höchstens 74 Zeichen (Emoji zählt wie 2; Lagerplatz kommt später dazu), im Stil ihrer Titel." },
       shop_kategorie_id: { type: "string", description: "ID aus der Liste der Shop-Kategorien des gewählten Shops. Immer die genaueste passende Unterkategorie wählen (z. B. Nintendo > Game Boy statt nur Nintendo). Nur leer lassen, wenn wirklich keine passt." },
       zustand_stufe: { type: "string", enum: ["neu", "neu_sonstige", "wie_neu", "sehr_gut", "gut", "akzeptabel", "defekt"] },
@@ -212,7 +217,7 @@ async function erkennen(client: any, bilder: any[], hinweis: string) {
 - bei Ersatzteilen und Zubehör: für WELCHES Gerät/Modell es passt (z. B. Thermomix TM5 oder TM6 oder TM31 – anhand sichtbarer Merkmale unterscheiden)
 - bei Figuren/Puppen/Zubehör: offizielle Namen der Figuren, Haustiere, Teile und zu welcher Puppe/Serie sie gehören
 - woran man es erkennt (sichtbare Merkmale)
-${hinweis ? `Hinweis von Nicole: ${hinweis}\n` : ""}
+${hinweis ? `Hinweis von Nicole (sie hat den Artikel in der Hand – VERBINDLICH, auch wenn man es auf den Fotos nicht sieht; gehört in den Suchbegriff): ${hinweis}\n` : ""}
 Ähnliche eBay-Angebote laut eBay-Bildersuche (können auch falsch sein):
 ${ebayText || "(keine)"}
 
@@ -220,6 +225,7 @@ Nutze die Websuche, um die Bestimmung zu prüfen (gezielt, höchstens 3 Suchen).
 Vorletzte Zeile (Produktsicherheit/GPSR): Wenn eine Marke/ein Hersteller sicher erkennbar ist UND du die offizielle Herstelleranschrift in der EU aus einer verlässlichen Quelle (Impressum/Kontaktseite des Herstellers) per Websuche gefunden hast, genau so:
 „Hersteller-EU: Firmenname | Straße Hausnummer | PLZ | Ort | Ländercode (2 Buchstaben) | E-Mail | Website“ (E-Mail oder Website darf leer bleiben, aber nicht beides).
 Sonst – unsicher, nicht gefunden, kein Hersteller erkennbar – genau: „Hersteller-EU: unbekannt“. NIE raten oder erfinden.
+Danach eine Zeile „Wertmerkmale: …“: nur Ausführungen, die den Preis gegenüber dem normalen Modell stark verändern (z. B. bei der PS3 „abwärtskompatibel / backwards compatible / CECHA“), Schreibweisen mit „ / “ und verschiedene Merkmale mit „; “ getrennt. Sonst „Wertmerkmale: keine“.
 Letzte Zeile genau so: „Suchbegriff: <bester eBay-Suchbegriff für genau diesen Artikel, 3–7 Wörter>“`;
   const basis = { model: MODELL(), max_tokens: 2000, messages: [{ role: "user", content: [...bilder.slice(0, 4), { type: "text", text: frage }] }] };
   let m: any;
@@ -267,7 +273,7 @@ ${shopBlock("nicideen", s, dN)}
 ${shopBlock("wonderland", s, dW)}`;
 
   const nutzer: string[] = [];
-  if (draft.hinweis) nutzer.push(`Hinweis von Nicole: ${draft.hinweis}`);
+  if (draft.hinweis) nutzer.push(`Hinweis von Nicole (VERBINDLICH – hat Vorrang vor Fotos und Erkennung; Modell, Ausführung, Region usw. in Titel, Merkmale, Suchbegriff und wertmerkmale übernehmen, nicht noch einmal danach fragen): ${draft.hinweis}`);
   if (draft.shopWunsch && draft.shopWunsch !== "auto") nutzer.push(`Shop ist vorgegeben: ${draft.shopWunsch}`);
   if (draft.preisWunsch) nutzer.push(`Preiswunsch von Nicole: ${draft.preisWunsch} €`);
   if ((draft.menge || 1) > 1) nutzer.push(`Nicole hat ${draft.menge} gleiche Exemplare. Das Angebot gilt pro Stück (Mehrfachangebot) – Titel und Beschreibung für EIN Exemplar schreiben, kein „Konvolut“.`);
@@ -297,12 +303,13 @@ Wenn ein Treffer zu den Fotos passt: Figurnummer (z. B. sw0001) und offiziellen 
   const shop: Shop = draft.shopWunsch && draft.shopWunsch !== "auto" ? draft.shopWunsch : a.shop === "nicideen" ? "nicideen" : "wonderland";
 
   // --- eBay: Kategorien, Vergleich, Merkmale, Zustände ---
+  const gruppen = wertGruppen([draft.hinweis, a.titel, a.artikel, a.suchbegriff].filter(Boolean).join(" · "), [...(a.wertmerkmale || []), ...wertAusText(erkannt)]);
   const [vorschlaege, vergleich, eigeneAlle] = await Promise.all([
     kategorieVorschlaege(a.suchbegriff).catch(() => [] as any[]),
-    vergleichsAngebote(a.suchbegriff).catch(() => [] as any[]),
+    vergleichSuchen(a.suchbegriff, gruppen).catch(() => [] as any[]),
     alleEigenenVerkaeufe().catch(() => [] as any[]),
   ]);
-  const pd = preisDaten({ suchbegriff: a.suchbegriff, titel: a.titel, vergleich, eigene: eigeneAlle });
+  const pd = preisDaten({ suchbegriff: a.suchbegriff, titel: a.titel, vergleich, eigene: eigeneAlle, gruppen });
   const zaehler: Record<string, { n: number; name: string }> = {};
   for (const v of vergleich)
     for (const id of v.kategorieIds.slice(0, 1)) {
@@ -357,7 +364,7 @@ ${k.aspekte
       messages: [
         {
           role: "user",
-          content: `Artikel: ${a.artikel}
+          content: `${draft.hinweis ? `Hinweis von Nicole (verbindlich): ${draft.hinweis}\n` : ""}Artikel: ${a.artikel}
 Titel: ${a.titel}
 Zustand laut Fotos: ${a.zustand_stufe} – ${a.zustand_text}
 Erkannte Merkmale: ${JSON.stringify(a.merkmale)}
@@ -366,7 +373,7 @@ Preis-Idee: ${a.preis_idee ?? "–"} €${draft.preisWunsch ? `\nPreiswunsch von
 
 Antworte ausschließlich über das Werkzeug ebay_details (kein weiterer Text).
 
-Wähle die passendste eBay-Kategorie, den passenden Zustand (ID aus der Liste dieser Kategorie) und fülle die Merkmale dieser Kategorie aus (alle PFLICHT-Merkmale unbedingt; bei „nur Werte aus Liste“ exakt einen Listenwert; sonst sinnvolle Werte, unbekanntes weglassen).
+Wähle die passendste eBay-Kategorie, den passenden Zustand (ID aus der Liste dieser Kategorie) und fülle die Merkmale dieser Kategorie aus (alle PFLICHT-Merkmale unbedingt; bei „nur Werte aus Liste“ exakt einen Listenwert; sonst sinnvolle Werte, unbekanntes weglassen). Steht ein Wert im Titel, im Artikel oder im Hinweis (z. B. das Modell), MUSS er eingetragen werden.
 
 ${PREISREGEL}
 
@@ -374,7 +381,7 @@ ${kandText}
 
 ${preisText(pd)}
 
-## Alle gefundenen eBay-Angebote (Sofort-Kaufen, ungefiltert – nur zur Orientierung)
+## Alle gefundenen eBay-Angebote (Sofort-Kaufen, ungefiltert – nur zur Orientierung${gruppen.length ? "; normale Modelle ohne das besondere Merkmal beim Preis IGNORIEREN" : ""})
 ${vergText || "(keine gefunden)"}`,
         },
       ],
@@ -387,7 +394,11 @@ ${vergText || "(keine gefunden)"}`,
   const daten: any = shop === "nicideen" ? dN : dW;
   const shopKatOk = blattKategorien(daten).some((k: any) => k.id === String(a.shop_kategorie_id));
 
-  return {
+  const merkmale: any = d?.merkmale || {};
+  // im ersten Schritt Erkanntes nicht verlieren
+  for (const [k, v] of Object.entries(a.merkmale || {})) if (!merkmale[k]?.length && String(v).trim() && (!d || kat?.aspekte?.some((x: any) => x.name === k && x.pflicht))) merkmale[k] = [String(v)];
+
+  const ergebnis: any = {
     shop,
     titel: String(a.titel || "").slice(0, 80),
     beschreibung: a.beschreibung_html,
@@ -400,8 +411,9 @@ ${vergText || "(keine gefunden)"}`,
     kategorieId: kat?.id || "",
     kategorien: top.map((k) => ({ id: k.id, pfad: k.pfad, aspekte: k.aspekte, zustaende: k.zustaende })),
     zustandId: d?.zustand_id ? String(d.zustand_id) : kat?.zustaende?.[0]?.id || "3000",
-    merkmale: d?.merkmale || Object.fromEntries(Object.entries(a.merkmale || {}).map(([k, v]) => [k, [String(v)]])),
+    merkmale,
     preis: endPreis,
+    preisVonHand: !!Number(draft.preisWunsch),
     preisCheck: preisAmpel(pd, endPreis),
     erkennung: erkannt,
     hersteller: herstellerAus(erkannt),
@@ -414,6 +426,114 @@ ${vergText || "(keine gefunden)"}`,
       vergleich: vergleich.slice(0, 12),
     },
   };
+  Object.assign(ergebnis, await pflichtErgaenzen({ ...ergebnis, hinweis: draft.hinweis }).catch(() => ({})));
+  return ergebnis;
+}
+
+/** Pflichtmerkmale, die noch leer sind */
+export function offenePflicht(d: any) {
+  const kat = d.kategorien?.find((k: any) => k.id === d.kategorieId);
+  return (kat?.aspekte || []).filter((a: any) => a.pflicht && !(d.merkmale?.[a.name] || []).filter(Boolean).length);
+}
+
+/** Leere Pflichtmerkmale (z. B. „Modell“) selbst aus Titel, Beschreibung und Hinweis füllen, statt Nicole zu fragen */
+export async function pflichtErgaenzen(d: any) {
+  let offen = offenePflicht(d);
+  if (!offen.length) return {};
+  const merkmale: any = { ...(d.merkmale || {}) };
+  const neu: string[] = [];
+  const setze = (a: any, wert: any) => {
+    let v = String(wert ?? "").trim().slice(0, 65);
+    if (!v || /^(unbekannt|unknown|n\/?a|-|–|\?)$/i.test(v)) return;
+    if (a.nurAuswahl && a.werte?.length) {
+      const treffer = a.werte.find((w: string) => w.toLowerCase() === v.toLowerCase());
+      if (treffer) v = treffer;
+      else if (a.werte.length < 60) return; // Liste vollständig → Wert ist nicht erlaubt
+    }
+    merkmale[a.name] = [v];
+    neu.push(a.name);
+  };
+  // gleicher Name, nur anders geschrieben
+  for (const a of offen) {
+    const k = Object.keys(merkmale).find((x) => x.toLowerCase() === a.name.toLowerCase() && merkmale[x]?.length);
+    if (k) setze(a, [merkmale[k]].flat()[0]);
+  }
+  offen = offen.filter((a: any) => !neu.includes(a.name));
+  if (offen.length) {
+    const m = await claude().messages.create({
+      model: MODELL(),
+      max_tokens: 800,
+      tools: [{
+        name: "pflichtmerkmale",
+        description: "Gibt die Werte der fehlenden Pflichtmerkmale zurück.",
+        input_schema: { type: "object", properties: { merkmale: { type: "object", description: "Merkmalsname (exakt wie in der Liste) → Wert", additionalProperties: { type: "string" } } }, required: ["merkmale"] },
+      }],
+      tool_choice: { type: "tool", name: "pflichtmerkmale" },
+      messages: [{
+        role: "user",
+        content: `Bei diesem eBay-Angebot sind Pflichtmerkmale leer. Lies die Werte aus den Angaben heraus.
+
+Regeln:
+- Steht der Wert irgendwo in den Angaben (auch anders formuliert), eintragen. „Modell“ = Modell- oder Typbezeichnung, z. B. „RMT-D300“; gibt es keine Nummer, der Modellname des Artikels bzw. des Geräts, zu dem er gehört.
+- „Kompatible Marke/Modell“ = das Gerät, zu dem das Zubehör passt.
+- Passt ein Merkmal auf diesen Artikel gar nicht: „Nicht zutreffend“. Keine Marke vorhanden: „Markenlos“.
+- Steht es nirgends und ist es nicht sicher: weglassen. Nichts erfinden.
+- Bei „nur aus Liste“ exakt einen Listenwert.
+
+Fehlende Pflichtmerkmale:
+${offen.map((a: any) => `- ${a.name}${a.nurAuswahl ? " (nur aus Liste)" : ""}${a.werte?.length ? `: ${a.werte.slice(0, 60).join(" | ")}` : ""}`).join("\n")}
+
+Titel: ${d.titel || ""}
+Hinweis von Nicole: ${d.hinweis || "–"}
+Artikel: ${d.ki?.artikel || "–"}
+Zustand: ${d.zustandText || "–"}
+Andere Merkmale: ${JSON.stringify(d.merkmale || {})}
+Erkennung: ${d.erkennung || "–"}
+Beschreibung:
+${alsText(d.beschreibung).slice(0, 3000)}`,
+      }],
+    });
+    const w = toolInput(m, "pflichtmerkmale")?.merkmale || {};
+    for (const a of offen) setze(a, w[a.name]);
+  }
+  return neu.length ? { merkmale, autoMerkmale: [...new Set([...(d.autoMerkmale || []), ...neu])] } : {};
+}
+
+/** Preis mit neuen Infos noch einmal bei eBay suchen */
+async function preisNeu(d: any, such: string, infos: string, kiGruppen: any) {
+  const gruppen = wertGruppen([infos, d.titel, d.ki?.artikel, such].filter(Boolean).join(" · "), kiGruppen);
+  const [vergleich, eigene] = await Promise.all([vergleichSuchen(such, gruppen), alleEigenenVerkaeufe().catch(() => [] as any[])]);
+  const pd = preisDaten({ suchbegriff: such, titel: d.titel, vergleich, eigene, gruppen });
+  const m = await claude().messages.create({
+    model: MODELL(),
+    max_tokens: 1000,
+    tools: [{
+      name: "preis",
+      description: "Gibt den Preis zurück.",
+      input_schema: { type: "object", properties: { preis: { type: "number" }, begruendung: { type: "string", description: "1–2 Sätze, wie der Preis zustande kommt." } }, required: ["preis", "begruendung"] },
+    }],
+    tool_choice: { type: "tool", name: "preis" },
+    messages: [{
+      role: "user",
+      content: `Bestimme den Sofort-Kaufen-Preis für dieses eBay-Angebot neu.
+
+Titel: ${d.titel}
+Infos von Nicole (verbindlich): ${infos || "–"}
+Zustand: ${d.zustandText || "–"}
+Bisheriger Preis: ${d.preis} € (kann falsch sein, weil die Infos noch fehlten)
+
+${PREISREGEL}
+
+${preisText(pd)}
+
+## Vergleichbare Angebote im Einzelnen
+${pd.angebote.beispiele.map((v: any) => `- ${v.gesamt.toFixed(2)} € · ${v.zustand} · ${v.titel}`).join("\n") || "(keine)"}`,
+    }],
+  });
+  const p = toolInput(m, "preis");
+  const preis = Math.round(Number(p.preis) * 100) / 100;
+  if (!(preis > 0)) throw new Error("kein Preis");
+  return { preis, preisCheck: preisAmpel(pd, preis), suchbegriff: such, vergleich: vergleich.slice(0, 12), preisBegruendung: String(p.begruendung || "") };
 }
 
 const ANPASSEN_TOOL: any = {
@@ -427,8 +547,15 @@ const ANPASSEN_TOOL: any = {
       beschreibung_html: { type: "string", description: "Komplette Beschreibung als HTML – Aufbau, Design, Farben und feste Textbausteine exakt beibehalten." },
       merkmale: { type: "object", description: "Nur Merkmale, die sich durch die neuen Infos ändern (Name → Wert). Sonst leer.", additionalProperties: { type: "string" } },
       preis: { type: "number", description: "Neuer Preis in Euro – NUR angeben, wenn Nicole einen Preis nennt oder ändern will (z. B. „Preis 15 Euro“, „5 Euro runter“, „auf 19,99“). Sonst weglassen." },
+      preis_neu_pruefen: { type: "boolean", description: "true, wenn Nicole etwas sagt, das bestimmt, WELCHER Artikel es ist oder wie wertvoll er ist (Modell, Ausführung, Region, Edition, abwärtskompatibel, selten …) oder wenn sie den Preis falsch findet, ohne einen zu nennen. Bei reinen Textänderungen false." },
+      suchbegriff: { type: "string", description: "eBay-Suchbegriff für genau diesen Artikel mit den neuen Infos (2–6 Wörter), nur wenn preis_neu_pruefen." },
+      wertmerkmale: {
+        type: "array",
+        description: "Nur Ausführungen, die den Preis gegenüber dem normalen Modell STARK verändern (z. B. PS3 „abwärtskompatibel“, Erstauflage, seltene Farbe, Sonderedition, Prototyp). Höchstens 2, das wertvollste zuerst. Je Merkmal eine Liste aller Schreibweisen, wie Verkäufer sie in den Titel schreiben (deutsch, englisch, Modellcodes). Was Nicole dazu schreibt, gilt. Nicht für Zustand, Zubehör, OVP oder Farbe ohne Sammlerwert. Sonst leere Liste.",
+        items: { type: "array", items: { type: "string" } },
+      },
     },
-    required: ["titel", "zustand_text", "beschreibung_html"],
+    required: ["titel", "zustand_text", "beschreibung_html", "preis_neu_pruefen"],
   },
 };
 
@@ -459,7 +586,7 @@ Nicoles Infos / Wunsch:
 ${wunsch}
 
 Artikel: ${d.ki?.artikel || ""}
-Aktueller Titel: ${d.titel}
+${d.hinweis ? `Frühere Infos von Nicole (gelten weiter): ${d.hinweis}\n` : ""}${offenePflicht(d).length ? `Noch leere Pflichtmerkmale (Namen exakt so verwenden und füllen, wenn die Infos es hergeben): ${offenePflicht(d).map((x: any) => x.name).join(", ")}\n` : ""}Aktueller Titel: ${d.titel}
 Aktueller Preis: ${d.preis} € (nur ändern, wenn Nicole es sagt; „X Euro runter/rauf“ vom aktuellen Preis rechnen)
 Aktuelle Zustandsbeschreibung: ${d.zustandText || ""}
 Aktuelle Merkmale: ${JSON.stringify(d.merkmale || {})}
@@ -473,13 +600,27 @@ Antworte ausschließlich über das Werkzeug angebot_anpassen.`,
   const a = toolInput(m, "angebot_anpassen");
   const merkmale = { ...(d.merkmale || {}) };
   for (const [k, v] of Object.entries(a.merkmale || {})) if (String(v).trim()) merkmale[k] = [String(v)];
-  return {
+  const r: any = {
     titel: String(a.titel || d.titel).slice(0, 80),
     zustandText: a.zustand_text || d.zustandText,
     beschreibung: a.beschreibung_html || d.beschreibung,
     merkmale,
-    ...(Number(a.preis) > 0 ? { preis: Math.round(Number(a.preis) * 100) / 100 } : {}),
   };
+  const infos = [d.hinweis, wunsch].filter(Boolean).join("\n");
+  if (Number(a.preis) > 0) {
+    r.preis = Math.round(Number(a.preis) * 100) / 100;
+    r.preisVonHand = true;
+  } else if (!d.preisVonHand) {
+    // Neue Info zur Ausführung → Preis wirklich neu suchen, nicht den alten stehen lassen
+    const besonders = wertGruppen([infos, r.titel].join(" · "), a.wertmerkmale);
+    if (a.preis_neu_pruefen || (besonders.length && !d.preisCheck?.besonders?.length)) {
+      const such = String(a.suchbegriff || "").trim() || suchbegriffAusTitel(r.titel);
+      const p = await preisNeu({ ...d, ...r }, such, infos, a.wertmerkmale).catch(() => null);
+      if (p) Object.assign(r, { preis: p.preis, preisCheck: p.preisCheck, ki: { ...(d.ki || {}), suchbegriff: p.suchbegriff, vergleich: p.vergleich, preisBegruendung: p.preisBegruendung } });
+    }
+  }
+  Object.assign(r, await pflichtErgaenzen({ ...d, ...r, hinweis: infos }).catch(() => ({})));
+  return r;
 }
 
 /** Fehlende Pflichtangaben für das Einstellen (daten = Shop-Daten beider Shops, für die Shop-Kategorie) */
@@ -564,11 +705,12 @@ export async function altVorschlag(shop: Shop, o: any, stats: any, wunsch: strin
     .map((buf) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: Buffer.from(buf).toString("base64") } }));
   const erkannt = fotos.length ? await erkennen(claude(), fotos, wunsch).catch(() => "") : "";
   const suchbegriff = erkannt.match(/Suchbegriff:\s*„?([^“\n]+)/i)?.[1]?.trim() || suchbegriffAusTitel(o.titel);
+  const gruppen = wertGruppen([wunsch, o.titel].filter(Boolean).join(" · "), wertAusText(erkannt));
   const [vergleich, eigeneAlle] = await Promise.all([
-    vergleichsAngebote(suchbegriff).catch(() => [] as any[]),
+    vergleichSuchen(suchbegriff, gruppen).catch(() => [] as any[]),
     alleEigenenVerkaeufe().catch(() => [] as any[]),
   ]);
-  const pd = preisDaten({ suchbegriff, titel: o.titel, vergleich: vergleich.filter((v: any) => v.itemId !== o.itemId), eigene: eigeneAlle, ohneItemId: o.itemId });
+  const pd = preisDaten({ suchbegriff, titel: o.titel, vergleich: vergleich.filter((v: any) => v.itemId !== o.itemId), eigene: eigeneAlle, ohneItemId: o.itemId, gruppen });
   const tageOnline = o.start ? Math.round((Date.now() - new Date(o.start).getTime()) / 864e5) : null;
 
   const bilder = (o.bilder || []).slice(0, 4).map((u: string) => ({ type: "image", source: { type: "url", url: u } }));
@@ -588,7 +730,7 @@ ${FUNKTIONSREGEL}
 - Beschreibung: Übernimm die Vorlage des Shops 1:1 in Aufbau, HTML, CSS, Farben, Überschriften und festen Textbausteinen (z. B. Versand-, Rechts- oder Grußtexte, Hinweise). Fülle sie mit den Inhalten aus dem alten Angebot. Alle wichtigen Infos aus der alten Beschreibung behalten (Lieferumfang, Mängel, Funktion, Maße). Kein JavaScript, keine externen Bilder.
 - Ehrlich bleiben: Nichts behaupten, was nicht im alten Angebot steht, auf den Fotos zu sehen ist oder von Nicole kommt.
 - ${PREISREGEL.replace(/\n/g, "\n  ")}
-- Das Angebot ist schon ${tageOnline ?? "?"} Tage online${stats ? ` und hatte in den letzten 30 Tagen ${stats.impressionen} Impressionen und ${stats.aufrufe} Aufrufe` : ""}, ${o.beobachter} Beobachter. Wenn der Preis über vergleichbaren Angeboten liegt, moderat senken (auf ,99 / ,95 / ,00 enden). Wenn er schon passt, gleich lassen. Nicht verschenken.
+- Das Angebot ist schon ${tageOnline ?? "?"} Tage online${stats ? ` und hatte in den letzten 30 Tagen ${stats.impressionen} Impressionen und ${stats.aufrufe} Aufrufe` : ""}, ${o.beobachter} Beobachter. Wenn der Preis über wirklich vergleichbaren Angeboten liegt, moderat senken; liegt er bei einer besonderen Ausführung darunter, anheben (auf ,99 / ,95 / ,00 enden). Wenn er schon passt, gleich lassen. Nicht verschenken.
 ${wunsch ? `\n## Infos von Nicole – VERBINDLICH, haben Vorrang vor allem anderen
 ${wunsch}
 

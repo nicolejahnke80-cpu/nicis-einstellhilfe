@@ -3,13 +3,13 @@ import {
   SHOPS, checkAuth, db, draftKey, getDraft, getJSON, getSettings, imgKey, json, saveDraft, setJSON, sha, type Shop,
 } from "../shared/store.mts";
 import {
-  vergleichsAngebote, angebotAendern, angebotAnBeobachter, angebotBeenden, bildHochladen, consentUrl, exchangeCode, hasCreds, hatTrafficRecht, herstellerNachFehler,
+  angebotAendern, angebotAnBeobachter, angebotBeenden, bildHochladen, consentUrl, exchangeCode, hasCreds, hatTrafficRecht, herstellerNachFehler,
   kategorieVorschlaege, merkmaleFuer, SCOPES_NACHR, sicherheitsLabels, syncShop, zustaendeFuer,
 } from "../shared/ebay.mts";
 import { einstellen, mitPflichthinweisen, sicherheitFuer, titelMitLager } from "../shared/einstellen.mts";
 import { itemKey, lagerAus, listeKey, standKey } from "../shared/alt.mts";
-import { fehlendeAngaben } from "../shared/ki.mts";
-import { alleEigenenVerkaeufe, preisAmpel, preisDaten } from "../shared/preise.mts";
+import { fehlendeAngaben, offenePflicht, pflichtErgaenzen } from "../shared/ki.mts";
+import { alleEigenenVerkaeufe, preisAmpel, preisDaten, vergleichSuchen, wertGruppen } from "../shared/preise.mts";
 import { erledigt as nachrErledigt, hatNachrichtenRecht, liste as nachrListe, neuVorschlagen, senden as nachrSenden } from "../shared/nachrichten.mts";
 import { abonnieren, oeffentlicherSchluessel, pushAnAlle } from "../shared/push.mts";
 
@@ -20,6 +20,9 @@ const lagerTag = (v: any) => {
   return t ? `#${t}` : "";
 };
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/** Textstand, aus dem Pflichtmerkmale ergänzt werden – ändert er sich, wird neu versucht */
+const ergaenzStand = (d: any) => sha([d.titel, d.hinweis, d.zustandText, d.beschreibung, d.kategorieId].join("|"));
 
 const EDITIERBAR = [
   "shop", "titel", "preis", "kategorieId", "shopKategorieId", "zustandId", "zustandText", "merkmale", "ean",
@@ -172,7 +175,12 @@ export default async (req: Request, context: Context) => {
       const list = (await Promise.all(blobs.map((b) => getJSON(b.key)))).filter(Boolean);
       list.sort((a: any, b: any) => b.erstellt - a.erstellt);
       const daten = { nicideen: await getJSON("shopdaten/nicideen"), wonderland: await getJSON("shopdaten/wonderland") };
-      return json(list.map((d: any) => ({ ...d, fehlt: d.status === "fertig" ? fehlendeAngaben(d, s, daten) : [] })));
+      return json(await Promise.all(list.map(async (d: any) => ({
+        ...d,
+        fehlt: d.status === "fertig" ? fehlendeAngaben(d, s, daten) : [],
+        // leere Pflichtmerkmale: einmal je Textstand selbst ergänzen lassen
+        ergaenzbar: d.status === "fertig" && offenePflicht(d).length > 0 && d.ergaenztFuer !== (await ergaenzStand(d)),
+      }))));
     }
     if (m === "POST" && path === "/drafts") {
       const b = await req.json();
@@ -201,8 +209,29 @@ export default async (req: Request, context: Context) => {
 
       if (m === "GET" && seg.length === 2) return json(d);
 
+      // leere Pflichtmerkmale (z. B. Modell) aus Titel/Beschreibung/Hinweis füllen
+      if (m === "POST" && seg[2] === "ergaenzen") {
+        const stand = await ergaenzStand(d);
+        const r: any = await pflichtErgaenzen(d);
+        const akt: any = await getDraft(d.id); // inzwischen bearbeitet?
+        if (!akt) return json({ fehler: "Entwurf nicht gefunden" }, 404);
+        akt.ergaenztFuer = stand;
+        if (akt.kategorieId === d.kategorieId)
+          for (const k of r.autoMerkmale || [])
+            if (!(akt.merkmale?.[k] || []).filter(Boolean).length && r.merkmale[k]) {
+              akt.merkmale = { ...(akt.merkmale || {}), [k]: r.merkmale[k] };
+              akt.autoMerkmale = [...new Set([...(akt.autoMerkmale || []), k])];
+            }
+        await saveDraft(akt);
+        return json({ ok: true });
+      }
+
       if (m === "PUT" && seg.length === 2) {
         const b = await req.json();
+        // Preis von Nici geändert → die KI rechnet ihn beim Anpassen nicht mehr um
+        if ("preis" in b && (Number(String(b.preis).replace(",", ".")) || 0) !== Number(d.preis || 0)) d.preisVonHand = true;
+        // automatisch ergänzte Pflichtmerkmale gehen durch ein noch offenes Formular nicht verloren
+        if (b.merkmale) for (const k of d.autoMerkmale || []) if (!b.merkmale[k] && d.merkmale?.[k]) b.merkmale[k] = d.merkmale[k];
         for (const k of EDITIERBAR) if (k in b) d[k] = b[k];
         if ("preis" in b) d.preis = Number(String(b.preis).replace(",", ".")) || 0;
         if ("lagerplatz" in b) d.lagerplatz = lagerTag(b.lagerplatz);
@@ -324,8 +353,9 @@ export default async (req: Request, context: Context) => {
     if (m === "GET" && path === "/preischeck") {
       const q = (url.searchParams.get("q") || "").slice(0, 100);
       if (!q) return json({ fehler: "q fehlt" }, 400);
-      const [vergleich, eigene] = await Promise.all([vergleichsAngebote(q).catch(() => []), alleEigenenVerkaeufe()]);
-      const pd = preisDaten({ suchbegriff: q, titel: "", vergleich, eigene });
+      const gruppen = wertGruppen(q);
+      const [vergleich, eigene] = await Promise.all([vergleichSuchen(q, gruppen).catch(() => []), alleEigenenVerkaeufe()]);
+      const pd = preisDaten({ suchbegriff: q, titel: "", vergleich, eigene, gruppen });
       return json({ ...preisAmpel(pd, Number(url.searchParams.get("preis")) || pd.eigene.median || pd.angebote.median), verkaeufeGesamt: eigene.length, ...(url.searchParams.get("debug") ? { probe: eigene.slice(0, 5) } : {}) });
     }
     // eBay-Foto durchreichen (zum Zuschneiden im Browser): GET /alt-bild?u=...

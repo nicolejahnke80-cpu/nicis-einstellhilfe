@@ -1008,6 +1008,21 @@ async function ladeDrafts() {
   renderFertig(fertig);
   clearTimeout(pollT);
   if (DRAFTS.some(d => ["neu", "analysiere", "einstellen"].includes(d.status))) pollT = setTimeout(ladeDrafts, 4000);
+  ergaenze();
+}
+// Leere Pflichtmerkmale (z. B. Modell) im Hintergrund aus Titel/Beschreibung ergänzen
+let ergaenzt = false;
+async function ergaenze() {
+  const l = DRAFTS.filter(d => d.ergaenzbar).slice(0, 10);
+  if (ergaenzt || !l.length) return;
+  ergaenzt = true;
+  let ok = 0;
+  for (const d of l) await api(`/drafts/${d.id}/ergaenzen`, { method: "POST" }).then(() => ok++).catch(() => {});
+  ergaenzt = false;
+  if (!ok) return;
+  const offen = l.some(d => d.id === OFFEN), tippt = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+  await ladeDrafts();
+  if (offen && !tippt && OFFEN) oeffneNeu(OFFEN);
 }
 const bildUrl = (d, n) => `/api/drafts/${d.id}/bild/${n}?t=${KEY}&v=${d.bildV || 0}`;
 async function entwurfsFotoZuschneiden(d, i) {

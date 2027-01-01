@@ -1,6 +1,6 @@
 import { db, getJSON, getSettings, imgKey, saveDraft, type Shop } from "./store.mts";
 import { anzeigeInKampagne, bildHochladen, cdata, esc, herstellerNachFehler, merkmaleFuer, produktsicherheitXml, trading, videoStatus } from "./ebay.mts";
-import { fehlendeAngaben } from "./ki.mts";
+import { fehlendeAngaben, pflichtErgaenzen } from "./ki.mts";
 import { createHash } from "node:crypto";
 
 /** Sammelkarten „Nicht bewertet“ (4000): eBay verlangt den Kartenzustand (Deskriptor 40001) */
@@ -176,6 +176,7 @@ function gebuehren(data: any) {
 /** pruefen=true: nur prüfen (VerifyAddFixedPriceItem), sonst wirklich einstellen */
 export async function einstellen(d: any, pruefen: boolean) {
   const s = await getSettings();
+  Object.assign(d, await pflichtErgaenzen(d).catch(() => ({})));
   const fehlt = fehlendeAngaben(d, s, { [d.shop]: await getJSON(`shopdaten/${d.shop}`) });
   if (fehlt.length) throw new Error(`Es fehlt noch: ${fehlt.join(", ")}`);
 

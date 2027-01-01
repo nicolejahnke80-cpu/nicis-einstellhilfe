@@ -124,3 +124,8 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 ## 01.01.2027 – eBay-Fehler „Die Kontakt-URL ist falsch formatiert“
 - Ursache: Website des Herstellers (GPSR, `ContactURL`) kam mit Anhängseln aus der Websuche. `webSauber()`/`mailSauber()` in ebay.mts putzen Adresse und E-Mail direkt vor dem Senden (wirkt auch bei schon gespeicherten Entwürfen).
 - Lehnt eBay trotzdem ab: `herstellerNachFehler()` versucht es ohne Website, dann ohne Hersteller – beim Einstellen und beim Übernehmen alter Angebote.
+
+## 01.01.2027 – Pflichtmerkmale selbst füllen, Wertmerkmale beim Preis
+- `pflichtErgaenzen()` (ki.mts): leere Pflichtmerkmale (z. B. „Modell“ bei Fernbedienungen) werden aus Titel, Beschreibung, Hinweis und Erkennung gefüllt – nach Analyse und Anpassen, beim Einstellen und im Hintergrund für vorhandene Entwürfe (POST /drafts/:id/ergaenzen, je Textstand einmal, `ergaenztFuer`). Nur wenn es nirgends steht, erscheint noch „Fehlt“.
+- Wertmerkmale (preise.mts): Ausführungen mit anderem Wert (PS3 abwärtskompatibel, CECHA …) werden mit allen Schreibweisen gesucht (notfalls weltweit); normale Modelle zählen nicht als Vergleich. PS3 ist fest hinterlegt (`BEKANNTE_WERTMERKMALE`), andere liefert die KI. Kaum Vergleichbares → Ampel rot, kein automatisches Einstellen.
+- „Anpassen“ sucht den Preis jetzt neu, wenn Nicis Info Modell/Ausführung/Wert betrifft (vorher blieb der alte Preis). Von Hand gesetzte Preise (`preisVonHand`) bleiben.

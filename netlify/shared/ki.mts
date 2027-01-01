@@ -373,7 +373,7 @@ Preis-Idee: ${a.preis_idee ?? "–"} €${draft.preisWunsch ? `\nPreiswunsch von
 
 Antworte ausschließlich über das Werkzeug ebay_details (kein weiterer Text).
 
-Wähle die passendste eBay-Kategorie, den passenden Zustand (ID aus der Liste dieser Kategorie) und fülle die Merkmale dieser Kategorie aus (alle PFLICHT-Merkmale unbedingt; bei „nur Werte aus Liste“ exakt einen Listenwert; sonst sinnvolle Werte, unbekanntes weglassen). Steht ein Wert im Titel, im Artikel oder im Hinweis (z. B. das Modell), MUSS er eingetragen werden.
+Wähle die passendste eBay-Kategorie, den passenden Zustand (ID aus der Liste dieser Kategorie) und fülle die Merkmale dieser Kategorie aus (alle PFLICHT-Merkmale unbedingt; bei „nur Werte aus Liste“ exakt einen Listenwert; sonst sinnvolle Werte, unbekanntes weglassen). Steht ein Wert im Titel, im Artikel oder im Hinweis (z. B. das Modell), MUSS er eingetragen werden – „Nicht zutreffend“ nur, wenn das Merkmal wirklich nicht passt (beim Modell fast nie).
 
 ${PREISREGEL}
 
@@ -426,7 +426,7 @@ ${vergText || "(keine gefunden)"}`,
       vergleich: vergleich.slice(0, 12),
     },
   };
-  Object.assign(ergebnis, await pflichtErgaenzen({ ...ergebnis, hinweis: draft.hinweis }).catch(() => ({})));
+  Object.assign(ergebnis, await pflichtErgaenzen({ ...ergebnis, hinweis: draft.hinweis }).catch((e) => (console.error("Pflichtmerkmale", e), {})));
   return ergebnis;
 }
 
@@ -462,13 +462,13 @@ export async function pflichtErgaenzen(d: any) {
   if (offen.length) {
     const m = await claude().messages.create({
       model: MODELL(),
-      max_tokens: 800,
+      max_tokens: 3000,
       tools: [{
         name: "pflichtmerkmale",
         description: "Gibt die Werte der fehlenden Pflichtmerkmale zurück.",
         input_schema: { type: "object", properties: { merkmale: { type: "object", description: "Merkmalsname (exakt wie in der Liste) → Wert", additionalProperties: { type: "string" } } }, required: ["merkmale"] },
       }],
-      tool_choice: { type: "tool", name: "pflichtmerkmale" },
+      tool_choice: { type: "auto" },
       messages: [{
         role: "user",
         content: `Bei diesem eBay-Angebot sind Pflichtmerkmale leer. Lies die Werte aus den Angaben heraus.
@@ -490,7 +490,9 @@ Zustand: ${d.zustandText || "–"}
 Andere Merkmale: ${JSON.stringify(d.merkmale || {})}
 Erkennung: ${d.erkennung || "–"}
 Beschreibung:
-${alsText(d.beschreibung).slice(0, 3000)}`,
+${alsText(d.beschreibung).slice(0, 3000)}
+
+Antworte ausschließlich über das Werkzeug pflichtmerkmale.`,
       }],
     });
     const w = toolInput(m, "pflichtmerkmale")?.merkmale || {};
@@ -506,13 +508,13 @@ async function preisNeu(d: any, such: string, infos: string, kiGruppen: any) {
   const pd = preisDaten({ suchbegriff: such, titel: d.titel, vergleich, eigene, gruppen });
   const m = await claude().messages.create({
     model: MODELL(),
-    max_tokens: 1000,
+    max_tokens: 3000,
     tools: [{
       name: "preis",
       description: "Gibt den Preis zurück.",
       input_schema: { type: "object", properties: { preis: { type: "number" }, begruendung: { type: "string", description: "1–2 Sätze, wie der Preis zustande kommt." } }, required: ["preis", "begruendung"] },
     }],
-    tool_choice: { type: "tool", name: "preis" },
+    tool_choice: { type: "auto" },
     messages: [{
       role: "user",
       content: `Bestimme den Sofort-Kaufen-Preis für dieses eBay-Angebot neu.
@@ -527,7 +529,9 @@ ${PREISREGEL}
 ${preisText(pd)}
 
 ## Vergleichbare Angebote im Einzelnen
-${pd.angebote.beispiele.map((v: any) => `- ${v.gesamt.toFixed(2)} € · ${v.zustand} · ${v.titel}`).join("\n") || "(keine)"}`,
+${pd.angebote.beispiele.map((v: any) => `- ${v.gesamt.toFixed(2)} € · ${v.zustand} · ${v.titel}`).join("\n") || "(keine)"}
+
+Antworte ausschließlich über das Werkzeug preis.`,
     }],
   });
   const p = toolInput(m, "preis");
@@ -615,11 +619,12 @@ Antworte ausschließlich über das Werkzeug angebot_anpassen.`,
     const besonders = wertGruppen([infos, r.titel].join(" · "), a.wertmerkmale);
     if (a.preis_neu_pruefen || (besonders.length && !d.preisCheck?.besonders?.length)) {
       const such = String(a.suchbegriff || "").trim() || suchbegriffAusTitel(r.titel);
-      const p = await preisNeu({ ...d, ...r }, such, infos, a.wertmerkmale).catch(() => null);
+      const p = await preisNeu({ ...d, ...r }, such, infos, a.wertmerkmale).catch((e) => (console.error("Preis neu", e), null));
       if (p) Object.assign(r, { preis: p.preis, preisCheck: p.preisCheck, ki: { ...(d.ki || {}), suchbegriff: p.suchbegriff, vergleich: p.vergleich, preisBegruendung: p.preisBegruendung } });
+      else r.fehler = "Der Preis konnte gerade nicht neu gesucht werden – es steht noch der alte drin. Bitte noch mal „Anpassen“.";
     }
   }
-  Object.assign(r, await pflichtErgaenzen({ ...d, ...r, hinweis: infos }).catch(() => ({})));
+  Object.assign(r, await pflichtErgaenzen({ ...d, ...r, hinweis: infos }).catch((e) => (console.error("Pflichtmerkmale", e), {})));
   return r;
 }
 

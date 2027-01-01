@@ -116,7 +116,7 @@ export async function vergleichSuchen(such: string, gruppen: Gruppen = []) {
   return [...passend, ...(await normal).filter((v: any) => !ids.has(v.itemId))];
 }
 
-const AUSSCHLUSS = /\b(defekt|bastler|ersatzteil|ersatzteile|für teile|teilespender|konvolut|sammlung|paket|bundle|lot|nur (die |das |der )?(ovp|anleitung|hülle|box|karton|verpackung)|leerkarton|leerverpackung|attrappe|reparatur)\b/i;
+const AUSSCHLUSS = /\b(defekt|ylod|bastler|ersatzteil|ersatzteile|für teile|teilespender|konvolut|sammlung|paket|bundle|lot|nur (die |das |der )?(ovp|anleitung|hülle|box|karton|verpackung)|leerkarton|leerverpackung|attrappe|reparatur)\b/i;
 
 export function median(z: number[]) {
   const a = [...z].sort((x, y) => x - y);
@@ -173,7 +173,7 @@ export function preisDaten(opts: { suchbegriff: string; titel: string; vergleich
 
   const vergleichbar0 = (opts.vergleich || [])
     .filter((v) => v.gesamt > 0 && v.itemId !== opts.ohneItemId)
-    .filter((v) => erlaubtAusschluss || !AUSSCHLUSS.test(v.titel))
+    .filter((v) => erlaubtAusschluss || (!AUSSCHLUSS.test(v.titel) && !/ersatzteil|defekt/i.test(v.zustand || "")))
     .map((v) => ({ ...v, score: aehnlichkeit(suchKern.length ? suchKern : such, v.titel) }))
     .filter((v) => v.score >= 0.6);
   const vergleichbar = nurPassende(vergleichbar0, (v) => v.titel);

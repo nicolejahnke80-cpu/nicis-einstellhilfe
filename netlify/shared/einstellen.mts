@@ -1,5 +1,5 @@
 import { db, getJSON, getSettings, imgKey, saveDraft, type Shop } from "./store.mts";
-import { anzeigeInKampagne, bildHochladen, cdata, esc, merkmaleFuer, produktsicherheitXml, trading, videoStatus } from "./ebay.mts";
+import { anzeigeInKampagne, bildHochladen, cdata, esc, herstellerNachFehler, merkmaleFuer, produktsicherheitXml, trading, videoStatus } from "./ebay.mts";
 import { fehlendeAngaben } from "./ki.mts";
 import { createHash } from "node:crypto";
 
@@ -210,8 +210,9 @@ export async function einstellen(d: any, pruefen: boolean) {
       return d;
     }
     // Herstellerangaben machen Ärger → ohne sie noch einmal (lieber einstellen als hängen bleiben)
-    if (d.hersteller && /hersteller|manufacturer|verantwortlich/i.test(String(e.message))) {
-      d.hersteller = null;
+    const weniger = herstellerNachFehler(d.hersteller, String(e.message));
+    if (weniger !== undefined) {
+      d.hersteller = weniger;
       return einstellen(d, pruefen);
     }
     throw e;

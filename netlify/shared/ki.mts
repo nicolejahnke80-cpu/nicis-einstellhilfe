@@ -1,5 +1,5 @@
 import { db, getJSON, getSettings, imgKey, type Shop } from "./store.mts";
-import { bildSuche, herstellerGueltig, kategorieVorschlaege, merkmaleFuer, vergleichsAngebote, zustaendeFuer } from "./ebay.mts";
+import { bildSuche, herstellerGueltig, kategorieVorschlaege, mailSauber, merkmaleFuer, webSauber, vergleichsAngebote, zustaendeFuer } from "./ebay.mts";
 import { alleEigenenVerkaeufe, PREISREGEL, preisAmpel, preisDaten, preisText } from "./preise.mts";
 
 const MODELL = () => Netlify.env.get("KI_MODELL") || "claude-sonnet-5-5";
@@ -199,7 +199,7 @@ export function herstellerAus(text: string) {
   const m = String(text || "").match(/Hersteller-EU:\s*„?([^“\n]+)/i);
   if (!m || /unbekannt/i.test(m[1])) return null;
   const [name, strasse, plz, ort, land, email, web] = m[1].split("|").map((x) => x.replace(/[*_`]/g, "").trim());
-  const h = { name, strasse, plz, ort, land: String(land || "").toUpperCase(), email: /@/.test(email || "") ? email : "", web: /^https?:\/\//i.test(web || "") ? web : /^https?:\/\//i.test(email || "") ? email : "" };
+  const h = { name, strasse, plz, ort, land: String(land || "").toUpperCase(), email: mailSauber(email), web: webSauber(web) || (mailSauber(email) ? "" : webSauber(email)) };
   return herstellerGueltig(h) ? h : null;
 }
 

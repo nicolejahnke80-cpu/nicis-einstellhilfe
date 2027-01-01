@@ -680,7 +680,7 @@ export async function sicherheitsLabels() {
 /** XML für Item.Regulatory – nur wenn etwas angekreuzt ist */
 export function produktsicherheitXml(statements: string[], piktogramme: string[], hersteller?: any) {
   const st = statements.filter(Boolean), pk = piktogramme.filter(Boolean);
-  const h = herstellerGueltig(hersteller) ? hersteller : null;
+  const h = herstellerGueltig(hersteller) ? herstellerSauber(hersteller) : null;
   if (!st.length && !pk.length && !h) return "";
   const sicherheit = st.length || pk.length
     ? `<ProductSafety>${pk.length ? `<Pictograms>${pk.map((x) => `<Pictogram>${esc(x)}</Pictogram>`).join("")}</Pictograms>` : ""}${st.length ? `<Statements>${st.map((x) => `<Statement>${esc(x)}</Statement>`).join("")}</Statements>` : ""}</ProductSafety>`
@@ -691,7 +691,41 @@ export function produktsicherheitXml(statements: string[], piktogramme: string[]
   return `<Regulatory>${herst}${sicherheit}</Regulatory>`;
 }
 
+/** Website so, wie eBay sie annimmt: genau eine saubere http(s)-Adresse, sonst leer */
+export function webSauber(roh: any) {
+  const m = String(roh || "").match(/(?:https?:\/\/|www\.)[^\s<>"'„“”‚‘’«»()\[\]{}|,;*`]+/i);
+  if (!m) return "";
+  const t = m[0].replace(/[.:!?…]+$/, "");
+  try {
+    const u = new URL(/^https?:/i.test(t) ? t : `https://${t}`);
+    if (u.username || u.password || !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.([a-z]{2,}|xn--[a-z0-9-]+)$/i.test(u.hostname)) return "";
+    // lange oder mit Anhängseln versehene Adressen auf die Startseite kürzen
+    const voll = u.origin + u.pathname;
+    return voll.length <= 250 ? voll : `${u.origin}/`;
+  } catch {
+    return "";
+  }
+}
+
+/** Genau eine E-Mail-Adresse, sonst leer */
+export const mailSauber = (roh: any) => String(roh || "").match(/[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/i)?.[0] || "";
+
+const herstellerSauber = (h: any) => ({ ...h, email: mailSauber(h.email), web: webSauber(h.web) });
+
+/**
+ * eBay lehnt wegen der Herstellerangaben ab → was beim nächsten Versuch noch mitgehen darf.
+ * undefined = der Fehler hat nichts mit dem Hersteller zu tun, null = ganz ohne Hersteller.
+ */
+export function herstellerNachFehler(h: any, meldung: string) {
+  if (!h) return undefined;
+  if (/(kontakt|contact)[\s-]*ur[li]/i.test(meldung)) {
+    const ohneWeb = { ...h, web: "" };
+    return h.web && herstellerGueltig(ohneWeb) ? ohneWeb : null;
+  }
+  return /hersteller|manufacturer|verantwortlich/i.test(meldung) ? null : undefined;
+}
+
 /** Herstellerangaben nur, wenn sie vollständig sind (Name, Anschrift, Land, E-Mail oder Website) */
 export function herstellerGueltig(h: any) {
-  return !!(h && h.name && h.strasse && h.plz && h.ort && /^[A-Z]{2}$/.test(String(h.land || "")) && (h.email || h.web));
+  return !!(h && h.name && h.strasse && h.plz && h.ort && /^[A-Z]{2}$/.test(String(h.land || "")) && (mailSauber(h.email) || webSauber(h.web)));
 }

@@ -120,3 +120,7 @@ Mac-Web-App: Fotos rein → KI (Claude über Netlify AI Gateway oder eigener ANT
 ## 29.12.2026 – eBay-Fehler 240: echten Grund anzeigen
 - „Der Artikel kann weder eingestellt noch bearbeitet werden … unzulässige Begriffe“ ist nur ein Sammeltext. Der genaue Grund steht in `Errors.ErrorParameters` bzw. `Message` und wird jetzt angezeigt (`grund240()` in ebay.mts).
 - Kameras: eBay lehnt „Akku“ & anderes Standard-Zubehör im Titel ab („Es hat den Anschein, dass Sie Zubehör … anbieten“). „ohne Akku“ ist erlaubt. Neue KAMERAREGEL in ki.mts (Analyse, Anpassen, alte Angebote).
+
+## 01.01.2027 – eBay-Fehler „Die Kontakt-URL ist falsch formatiert“
+- Ursache: Website des Herstellers (GPSR, `ContactURL`) kam mit Anhängseln aus der Websuche. `webSauber()`/`mailSauber()` in ebay.mts putzen Adresse und E-Mail direkt vor dem Senden (wirkt auch bei schon gespeicherten Entwürfen).
+- Lehnt eBay trotzdem ab: `herstellerNachFehler()` versucht es ohne Website, dann ohne Hersteller – beim Einstellen und beim Übernehmen alter Angebote.

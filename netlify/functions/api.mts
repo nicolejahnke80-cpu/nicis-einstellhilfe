@@ -3,7 +3,7 @@ import {
   SHOPS, checkAuth, db, draftKey, getDraft, getJSON, getSettings, imgKey, json, saveDraft, setJSON, sha, type Shop,
 } from "../shared/store.mts";
 import {
-  vergleichsAngebote, angebotAendern, angebotAnBeobachter, angebotBeenden, bildHochladen, consentUrl, exchangeCode, hasCreds, hatTrafficRecht,
+  vergleichsAngebote, angebotAendern, angebotAnBeobachter, angebotBeenden, bildHochladen, consentUrl, exchangeCode, hasCreds, hatTrafficRecht, herstellerNachFehler,
   kategorieVorschlaege, merkmaleFuer, SCOPES_NACHR, sicherheitsLabels, syncShop, zustaendeFuer,
 } from "../shared/ebay.mts";
 import { einstellen, mitPflichthinweisen, sicherheitFuer, titelMitLager } from "../shared/einstellen.mts";
@@ -418,7 +418,7 @@ export default async (req: Request, context: Context) => {
           const beschrNeu = mitPflichthinweisen(n.beschreibung, flags, s);
           const bilderNeu = (n.bilder || []).join("|") !== (o.bilder || []).join("|");
           try {
-            const warnungen = await angebotAendern(shop, itemId, {
+            const aendern = () => angebotAendern(shop, itemId, {
               titel: titel !== o.titel ? titel : undefined,
               beschreibung: beschrNeu !== o.beschreibung ? beschrNeu : undefined,
               preis: Number(n.preis) !== Number(o.preis) ? Number(n.preis) : undefined,
@@ -428,6 +428,18 @@ export default async (req: Request, context: Context) => {
               sicherheitXml: sicherheitFuer(flags, s, v.ki?.hersteller) || undefined,
               shopKategorieId: n.shopKategorieId && n.shopKategorieId !== o.shopKategorieId ? n.shopKategorieId : undefined,
             });
+            // Herstellerangaben machen Ärger → mit weniger bzw. ohne sie noch einmal
+            let warnungen: any[];
+            for (;;) {
+              try {
+                warnungen = await aendern();
+                break;
+              } catch (e: any) {
+                const weniger = herstellerNachFehler(v.ki?.hersteller, String(e.message));
+                if (weniger === undefined) throw e;
+                v.ki.hersteller = weniger;
+              }
+            }
             const stand: any = (await getJSON(standKey(shop))) || {};
             stand[itemId] = { status: "bearbeitet", zeit: Date.now(), preisAlt: o.preis, preisNeu: Number(n.preis) };
             await setJSON(standKey(shop), stand);
